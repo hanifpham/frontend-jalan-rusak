@@ -337,9 +337,9 @@ export function GlobalQuickSearchModal({
       navigate(`/pu/laporan/${reportId}`);
     } else if (role === "admin_pemdes") {
       navigate(`/pemdes/laporan/${reportId}`);
+    } else if (role === "super_admin") {
+      navigate(`/superadmin/laporan/${reportId}`);
     } else {
-      // Superadmin report detail page will be implemented in upcoming phase
-      // Prevent unauthorized leak into /pemdes/laporan/:id
       navigate("/reports");
     }
   };

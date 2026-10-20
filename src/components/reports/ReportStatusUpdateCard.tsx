@@ -27,8 +27,16 @@ export function ReportStatusUpdateCard({
   existingEvidenceUrl,
 }: ReportStatusUpdateCardProps): React.JSX.Element {
   const { role } = useAuth();
+  const isSuperadmin = role === "super_admin";
   const isPU = role === "admin_pu";
-  const authorityBadgeLabel = isPU ? "Dinas PUPR" : "Admin Pemdes";
+  const authorityBadgeLabel = isSuperadmin
+    ? "Superadmin"
+    : isPU
+      ? "Dinas PUPR"
+      : "Admin Pemdes";
+
+  const isCompletedLocked = initialStatus === "selesai";
+  const isRejected = initialStatus === "ditolak";
 
   const [selectedStatus, setSelectedStatus] =
     useState<ReportStatus>(initialStatus);
@@ -139,6 +147,21 @@ export function ReportStatusUpdateCard({
     setValidationError(null);
     setSuccessFeedback(null);
 
+    // State Machine validations matching backend update_controller
+    if (isCompletedLocked && selectedStatus !== "selesai") {
+      setValidationError(
+        "Laporan yang sudah selesai bersifat final dan tidak dapat diubah statusnya.",
+      );
+      return;
+    }
+
+    if (isRejected && selectedStatus === "selesai") {
+      setValidationError(
+        "Laporan yang ditolak tidak dapat langsung diselesaikan. Pindahkan ke Proses terlebih dahulu.",
+      );
+      return;
+    }
+
     // Business rule validation:
     // If status is "selesai", handling note and repair evidence are required by business rule.
     if (selectedStatus === "selesai") {
@@ -217,17 +240,39 @@ export function ReportStatusUpdateCard({
       </div>
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+        {/* State Machine Status Notice */}
+        {isCompletedLocked && (
+          <div className="p-3.5 bg-emerald-50/80 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900/40 rounded-2xl flex items-start gap-2.5 text-xs text-status-selesai">
+            <CheckCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <div className="leading-relaxed">
+              <strong>Status Final:</strong> Laporan ini telah berstatus <strong>Selesai</strong>. Sesuai aturan sistem, status laporan yang telah selesai tidak dapat diubah kembali.
+            </div>
+          </div>
+        )}
+
+        {isRejected && (
+          <div className="p-3 bg-amber-50/80 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/40 rounded-2xl flex items-start gap-2.5 text-xs text-amber-800 dark:text-amber-200">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <div className="leading-relaxed">
+              <strong>Catatan Alur:</strong> Laporan yang ditolak tidak dapat langsung diselesaikan. Pindahkan status ke <strong>Proses</strong> terlebih dahulu sebelum menandai selesai.
+            </div>
+          </div>
+        )}
+
         {/* Status Selector: 4 Pill Buttons */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-1.5 bg-canvas dark:bg-[#07111F] rounded-2xl border border-blue-pale/40 dark:border-white/10">
           {/* Menunggu */}
           <button
             type="button"
+            disabled={isCompletedLocked}
             onClick={() => {
+              if (isCompletedLocked) return;
               setSelectedStatus("menunggu");
               setValidationError(null);
             }}
             className={cn(
-              "flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-[12px] font-bold transition-all cursor-pointer select-none",
+              "flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-[12px] font-bold transition-all select-none",
+              isCompletedLocked ? "opacity-50 cursor-not-allowed" : "cursor-pointer",
               selectedStatus === "menunggu"
                 ? "bg-status-menunggu text-white shadow-xs"
                 : "text-muted dark:text-[#8FA4BA] hover:bg-white dark:hover:bg-white/10 hover:text-navy-deepest",
@@ -248,12 +293,15 @@ export function ReportStatusUpdateCard({
           {/* Proses */}
           <button
             type="button"
+            disabled={isCompletedLocked}
             onClick={() => {
+              if (isCompletedLocked) return;
               setSelectedStatus("proses");
               setValidationError(null);
             }}
             className={cn(
-              "flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-[12px] font-bold transition-all cursor-pointer select-none",
+              "flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-[12px] font-bold transition-all select-none",
+              isCompletedLocked ? "opacity-50 cursor-not-allowed" : "cursor-pointer",
               selectedStatus === "proses"
                 ? "bg-status-proses text-white shadow-xs"
                 : "text-muted dark:text-[#8FA4BA] hover:bg-white dark:hover:bg-white/10 hover:text-navy-deepest",
@@ -272,12 +320,16 @@ export function ReportStatusUpdateCard({
           {/* Selesai */}
           <button
             type="button"
+            disabled={isCompletedLocked || isRejected}
+            title={isRejected ? "Laporan yang ditolak tidak dapat langsung diselesaikan" : undefined}
             onClick={() => {
+              if (isCompletedLocked || isRejected) return;
               setSelectedStatus("selesai");
               setValidationError(null);
             }}
             className={cn(
-              "flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-[12px] font-bold transition-all cursor-pointer select-none",
+              "flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-[12px] font-bold transition-all select-none",
+              isCompletedLocked || isRejected ? "opacity-50 cursor-not-allowed" : "cursor-pointer",
               selectedStatus === "selesai"
                 ? "bg-status-selesai text-white shadow-xs"
                 : "text-muted dark:text-[#8FA4BA] hover:bg-white dark:hover:bg-white/10 hover:text-navy-deepest",
@@ -296,12 +348,15 @@ export function ReportStatusUpdateCard({
           {/* Ditolak */}
           <button
             type="button"
+            disabled={isCompletedLocked}
             onClick={() => {
+              if (isCompletedLocked) return;
               setSelectedStatus("ditolak");
               setValidationError(null);
             }}
             className={cn(
-              "flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-[12px] font-bold transition-all cursor-pointer select-none",
+              "flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-[12px] font-bold transition-all select-none",
+              isCompletedLocked ? "opacity-50 cursor-not-allowed" : "cursor-pointer",
               selectedStatus === "ditolak"
                 ? "bg-severity-berat text-white shadow-xs"
                 : "text-muted dark:text-[#8FA4BA] hover:bg-white dark:hover:bg-white/10 hover:text-navy-deepest",

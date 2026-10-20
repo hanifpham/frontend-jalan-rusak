@@ -80,9 +80,11 @@ export function PriorityReportsCard({
                       onDetailClick(item.id);
                     } else {
                       const targetPath =
-                        role === "admin_pu"
-                          ? `/pu/laporan/${item.id}`
-                          : `/pemdes/laporan/${item.id}`;
+                        role === "super_admin"
+                          ? `/superadmin/laporan/${item.id}`
+                          : role === "admin_pu"
+                            ? `/pu/laporan/${item.id}`
+                            : `/pemdes/laporan/${item.id}`;
                       navigate(targetPath);
                     }
                   }

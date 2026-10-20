@@ -3,6 +3,7 @@ import {
   Layers,
   Search,
   Plus,
+  Eye,
   Edit2,
   Trash2,
   AlertCircle,
@@ -32,6 +33,7 @@ export function SuperadminWilayahPage(): React.JSX.Element {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [editingWilayah, setEditingWilayah] = useState<SuperadminWilayah | null>(null);
   const [deletingWilayah, setDeletingWilayah] = useState<SuperadminWilayah | null>(null);
+  const [detailWilayah, setDetailWilayah] = useState<SuperadminWilayah | null>(null);
 
   // Toast feedback
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -299,7 +301,7 @@ export function SuperadminWilayahPage(): React.JSX.Element {
                 <tr className="border-b border-blue-pale/30 dark:border-white/10 text-muted uppercase tracking-wider text-[11px] font-bold">
                   <th className="py-3 px-4">ID</th>
                   <th className="py-3 px-4">Nama Wilayah</th>
-                  <th className="py-3 px-4">Tingkat Kewenangan</th>
+                  <th className="py-3 px-4">Tipe Administratif</th>
                   <th className="py-3 px-4">Tanggal Dibuat</th>
                   <th className="py-3 px-4 text-right">Aksi</th>
                 </tr>
@@ -331,6 +333,14 @@ export function SuperadminWilayahPage(): React.JSX.Element {
 
                       <td className="py-3.5 px-4 text-right">
                         <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setDetailWilayah(w)}
+                            title="Lihat detail wilayah"
+                            className="p-1.5 rounded-full hover:bg-blue-pale/30 text-navy-primary dark:text-blue-pale transition-colors cursor-pointer"
+                          >
+                            <Eye className="w-4 h-4" />
+                          </button>
                           <button
                             type="button"
                             onClick={() => openEditModal(w)}
@@ -572,6 +582,76 @@ export function SuperadminWilayahPage(): React.JSX.Element {
                 className="px-5 py-2 rounded-full text-xs font-semibold bg-severity-berat hover:bg-red-700 text-white shadow-xs"
               >
                 {deleteMutation.isPending ? 'Menghapus...' : 'Ya, Hapus'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Detail Wilayah */}
+      {detailWilayah && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-navy-deepest/50 dark:bg-black/70 backdrop-blur-xs animate-in fade-in duration-200"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="bg-white dark:bg-[#0D1A2D] rounded-3xl border border-blue-pale/40 dark:border-white/10 shadow-2xl max-w-lg w-full p-6 space-y-5">
+            <div className="flex items-center justify-between border-b border-blue-pale/20 dark:border-white/10 pb-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-blue-pale/60 dark:bg-white/10 text-navy-primary dark:text-blue-pale font-bold flex items-center justify-center text-sm">
+                  <Layers className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-navy-deepest dark:text-white">
+                    Detail Wilayah Administratif
+                  </h3>
+                  <p className="text-xs text-muted dark:text-[#8FA4BA]">
+                    ID Wilayah: #{detailWilayah.id || detailWilayah.ID}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDetailWilayah(null)}
+                className="w-8 h-8 rounded-full flex items-center justify-center text-muted hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4 text-xs">
+              <div className="p-3 bg-canvas/60 dark:bg-[#07111F]/60 rounded-xl border border-blue-pale/20 dark:border-white/5 space-y-1 col-span-2">
+                <span className="text-[10px] uppercase font-bold text-muted tracking-wider">Nama Wilayah</span>
+                <p className="font-semibold text-navy-deepest dark:text-white text-sm">{detailWilayah.nama}</p>
+              </div>
+
+              <div className="p-3 bg-canvas/60 dark:bg-[#07111F]/60 rounded-xl border border-blue-pale/20 dark:border-white/5 space-y-1">
+                <span className="text-[10px] uppercase font-bold text-muted tracking-wider">Tipe Administratif</span>
+                <div>
+                  <AuthorityBadge authority={detailWilayah.tipe} size="sm" />
+                </div>
+              </div>
+
+              <div className="p-3 bg-canvas/60 dark:bg-[#07111F]/60 rounded-xl border border-blue-pale/20 dark:border-white/5 space-y-1">
+                <span className="text-[10px] uppercase font-bold text-muted tracking-wider">Status Relasi</span>
+                <p className="font-semibold text-navy-deepest dark:text-white">Master Wilayah Aktif</p>
+              </div>
+
+              <div className="p-3 bg-canvas/60 dark:bg-[#07111F]/60 rounded-xl border border-blue-pale/20 dark:border-white/5 space-y-1 col-span-2">
+                <span className="text-[10px] uppercase font-bold text-muted tracking-wider">Tanggal Didaftarkan</span>
+                <p className="font-semibold text-navy-deepest dark:text-white">
+                  {detailWilayah.created_at ? formatDateTimeIndo(detailWilayah.created_at) : '-'}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex justify-end pt-2">
+              <button
+                type="button"
+                onClick={() => setDetailWilayah(null)}
+                className="px-5 py-2 rounded-full text-xs font-semibold bg-navy-primary hover:bg-navy-deepest text-white transition-colors"
+              >
+                Tutup
               </button>
             </div>
           </div>

@@ -3,6 +3,7 @@ import {
   Users,
   Search,
   Plus,
+  Eye,
   Edit2,
   Trash2,
   MapPin,
@@ -64,6 +65,8 @@ export function SuperadminUsersPage(): React.JSX.Element {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<SuperadminUser | null>(null);
   const [deletingUser, setDeletingUser] = useState<SuperadminUser | null>(null);
+  const [detailUser, setDetailUser] = useState<SuperadminUser | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   // Toast feedback
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -227,12 +230,14 @@ export function SuperadminUsersPage(): React.JSX.Element {
 
   const handleDeleteConfirm = async () => {
     if (!deletingUser) return;
+    setDeleteError(null);
     try {
       await deleteUserMutation.mutateAsync(deletingUser.id);
+      const name = deletingUser.name;
       setDeletingUser(null);
-      showToast(`Pengguna "${deletingUser.name}" berhasil dihapus.`);
+      showToast(`Pengguna "${name}" berhasil dihapus.`);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Gagal menghapus pengguna.');
+      setDeleteError(err instanceof Error ? err.message : 'Gagal menghapus pengguna.');
     }
   };
 
@@ -368,6 +373,7 @@ export function SuperadminUsersPage(): React.JSX.Element {
                   <th className="py-3 px-4">Pengguna</th>
                   <th className="py-3 px-4">Peran (Role)</th>
                   <th className="py-3 px-4">Wilayah Penugasan</th>
+                  <th className="py-3 px-4">Status</th>
                   <th className="py-3 px-4">Dibuat Pada</th>
                   <th className="py-3 px-4 text-right">Aksi</th>
                 </tr>
@@ -376,6 +382,13 @@ export function SuperadminUsersPage(): React.JSX.Element {
                 {users.map((u: SuperadminUser) => {
                   const roleBadge = formatRoleBadge(u.role);
                   const isCurrentUser = currentAuthUser?.email === u.email;
+                  const isWarga = u.role === 'warga';
+                  const isDeleteDisabled = isCurrentUser || isWarga;
+                  const deleteTooltip = isCurrentUser
+                    ? 'Tidak dapat menghapus akun sendiri'
+                    : isWarga
+                      ? 'Akun warga tidak dapat dihapus oleh admin'
+                      : 'Hapus pengguna';
 
                   return (
                     <tr
@@ -429,12 +442,27 @@ export function SuperadminUsersPage(): React.JSX.Element {
                         )}
                       </td>
 
+                      <td className="py-3.5 px-4">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                          <span className="w-1.5 h-1.5 rounded-full bg-status-selesai" />
+                          Aktif
+                        </span>
+                      </td>
+
                       <td className="py-3.5 px-4 text-muted dark:text-[#8FA4BA]">
                         {formatDateTimeIndo(u.created_at)}
                       </td>
 
                       <td className="py-3.5 px-4 text-right">
                         <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setDetailUser(u)}
+                            title="Lihat detail pengguna"
+                            className="p-1.5 rounded-full hover:bg-blue-pale/30 text-navy-primary dark:text-blue-pale transition-colors cursor-pointer"
+                          >
+                            <Eye className="w-4 h-4" />
+                          </button>
                           <button
                             type="button"
                             onClick={() => openEditModal(u)}
@@ -445,9 +473,12 @@ export function SuperadminUsersPage(): React.JSX.Element {
                           </button>
                           <button
                             type="button"
-                            onClick={() => setDeletingUser(u)}
-                            disabled={isCurrentUser}
-                            title={isCurrentUser ? 'Tidak dapat menghapus akun sendiri' : 'Hapus pengguna'}
+                            onClick={() => {
+                              setDeleteError(null);
+                              setDeletingUser(u);
+                            }}
+                            disabled={isDeleteDisabled}
+                            title={deleteTooltip}
                             className="p-1.5 rounded-full hover:bg-red-50 text-muted hover:text-severity-berat transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -763,6 +794,12 @@ export function SuperadminUsersPage(): React.JSX.Element {
               Akun <strong>&ldquo;{deletingUser.name}&rdquo;</strong> ({deletingUser.email}) akan dinonaktifkan/dihapus dari sistem. Tindakan ini membatalkan seluruh hak akses pengguna tersebut.
             </p>
 
+            {deleteError && (
+              <div className="p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/50 rounded-2xl text-xs text-severity-berat text-left">
+                {deleteError}
+              </div>
+            )}
+
             <div className="flex items-center justify-center gap-3 pt-2">
               <button
                 type="button"
@@ -778,6 +815,101 @@ export function SuperadminUsersPage(): React.JSX.Element {
                 className="px-5 py-2 rounded-full text-xs font-semibold bg-severity-berat hover:bg-red-700 text-white shadow-xs"
               >
                 {deleteUserMutation.isPending ? 'Menghapus...' : 'Ya, Hapus'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Detail Pengguna */}
+      {detailUser && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-navy-deepest/50 dark:bg-black/70 backdrop-blur-xs animate-in fade-in duration-200"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="bg-white dark:bg-[#0D1A2D] rounded-3xl border border-blue-pale/40 dark:border-white/10 shadow-2xl max-w-lg w-full p-6 space-y-5">
+            <div className="flex items-center justify-between border-b border-blue-pale/20 dark:border-white/10 pb-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-blue-pale/60 dark:bg-white/10 text-navy-primary dark:text-blue-pale font-bold flex items-center justify-center text-sm">
+                  {detailUser.name.charAt(0).toUpperCase()}
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-navy-deepest dark:text-white">
+                    Detail Akun Pengguna
+                  </h3>
+                  <p className="text-xs text-muted dark:text-[#8FA4BA]">
+                    ID Pengguna: #{detailUser.id}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDetailUser(null)}
+                className="w-8 h-8 rounded-full flex items-center justify-center text-muted hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4 text-xs">
+              <div className="p-3 bg-canvas/60 dark:bg-[#07111F]/60 rounded-xl border border-blue-pale/20 dark:border-white/5 space-y-1">
+                <span className="text-[10px] uppercase font-bold text-muted tracking-wider">Nama Lengkap</span>
+                <p className="font-semibold text-navy-deepest dark:text-white">{detailUser.name}</p>
+              </div>
+
+              <div className="p-3 bg-canvas/60 dark:bg-[#07111F]/60 rounded-xl border border-blue-pale/20 dark:border-white/5 space-y-1">
+                <span className="text-[10px] uppercase font-bold text-muted tracking-wider">Email</span>
+                <p className="font-semibold text-navy-deepest dark:text-white truncate">{detailUser.email}</p>
+              </div>
+
+              <div className="p-3 bg-canvas/60 dark:bg-[#07111F]/60 rounded-xl border border-blue-pale/20 dark:border-white/5 space-y-1">
+                <span className="text-[10px] uppercase font-bold text-muted tracking-wider">Peran (Role)</span>
+                <div>
+                  <span className={cn('inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border', formatRoleBadge(detailUser.role).classes)}>
+                    {formatRoleBadge(detailUser.role).label}
+                  </span>
+                </div>
+              </div>
+
+              <div className="p-3 bg-canvas/60 dark:bg-[#07111F]/60 rounded-xl border border-blue-pale/20 dark:border-white/5 space-y-1">
+                <span className="text-[10px] uppercase font-bold text-muted tracking-wider">Status Akun</span>
+                <div>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200">
+                    <span className="w-1.5 h-1.5 rounded-full bg-status-selesai" />
+                    Aktif
+                  </span>
+                </div>
+              </div>
+
+              <div className="p-3 bg-canvas/60 dark:bg-[#07111F]/60 rounded-xl border border-blue-pale/20 dark:border-white/5 space-y-1 col-span-2">
+                <span className="text-[10px] uppercase font-bold text-muted tracking-wider">Wilayah Penugasan</span>
+                <p className="font-semibold text-navy-deepest dark:text-white">
+                  {detailUser.role === 'admin_pemdes' && detailUser.wilayah?.nama
+                    ? `Desa ${detailUser.wilayah.nama} (${detailUser.wilayah.tipe || 'desa'})`
+                    : detailUser.role === 'super_admin'
+                      ? 'Seluruh Wilayah (Pusat Sistem)'
+                      : detailUser.role === 'admin_pu'
+                        ? 'Dinas PUPR Kabupaten Indramayu'
+                        : 'Warga / Pelapor Publik'}
+                </p>
+              </div>
+
+              <div className="p-3 bg-canvas/60 dark:bg-[#07111F]/60 rounded-xl border border-blue-pale/20 dark:border-white/5 space-y-1 col-span-2">
+                <span className="text-[10px] uppercase font-bold text-muted tracking-wider">Terdaftar Sejak</span>
+                <p className="font-semibold text-navy-deepest dark:text-white">
+                  {formatDateTimeIndo(detailUser.created_at)}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex justify-end pt-2">
+              <button
+                type="button"
+                onClick={() => setDetailUser(null)}
+                className="px-5 py-2 rounded-full text-xs font-semibold bg-navy-primary hover:bg-navy-deepest text-white transition-colors"
+              >
+                Tutup
               </button>
             </div>
           </div>

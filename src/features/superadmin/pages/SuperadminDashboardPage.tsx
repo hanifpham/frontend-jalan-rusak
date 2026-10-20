@@ -27,7 +27,12 @@ export function SuperadminDashboardPage(): React.JSX.Element {
 
   // Official KPI metrics from GET /api/admin/dashboard
   // Backend returns total aggregated metrics across all road types and territories for role super_admin
-  const { data: statsData, isLoading: isStatsLoading } = useAdminDashboardStats();
+  const {
+    data: statsData,
+    isLoading: isStatsLoading,
+    error: statsError,
+    refetch: refetchStats,
+  } = useAdminDashboardStats();
 
   // Recent/priority report records across all jurisdictions
   const {
@@ -49,6 +54,20 @@ export function SuperadminDashboardPage(): React.JSX.Element {
         selectedPeriod={selectedPeriod}
         onPeriodChange={setSelectedPeriod}
       />
+
+      {/* Stats Error Feedback */}
+      {statsError && (
+        <div className="p-4 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/40 rounded-2xl flex items-center justify-between text-xs text-severity-berat">
+          <span>Gagal memuat metrik ringkasan. {statsError instanceof Error ? statsError.message : ''}</span>
+          <button
+            type="button"
+            onClick={() => refetchStats()}
+            className="px-3 py-1.5 bg-severity-berat text-white font-semibold rounded-full hover:bg-red-700 transition-colors cursor-pointer"
+          >
+            Coba Lagi
+          </button>
+        </div>
+      )}
 
       {/* 2. Official 5 KPI Cards (Total, Menunggu, Proses, Selesai, Ditolak) */}
       <DashboardStats stats={statsData} isLoading={isStatsLoading} />

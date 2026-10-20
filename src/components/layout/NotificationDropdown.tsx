@@ -82,7 +82,9 @@ export function NotificationDropdown({
           ? "/pu/pesan"
           : role === "admin_pemdes"
             ? "/pemdes/pesan"
-            : "/messages"
+            : role === "super_admin"
+              ? "/superadmin/pesan"
+              : "/messages"
       );
     } else if (item.laporanId) {
       navigate(
@@ -90,7 +92,9 @@ export function NotificationDropdown({
           ? `/pu/laporan/${item.laporanId}`
           : role === "admin_pemdes"
             ? `/pemdes/laporan/${item.laporanId}`
-            : "/reports"
+            : role === "super_admin"
+              ? `/superadmin/laporan/${item.laporanId}`
+              : `/reports`
       );
     } else {
       navigate(
@@ -98,7 +102,9 @@ export function NotificationDropdown({
           ? "/pu/notifikasi"
           : role === "admin_pemdes"
             ? "/pemdes/notifikasi"
-            : "/notifications"
+            : role === "super_admin"
+              ? "/superadmin/notifikasi"
+              : "/notifications"
       );
     }
   };
@@ -110,7 +116,9 @@ export function NotificationDropdown({
         ? "/pu/notifikasi"
         : role === "admin_pemdes"
           ? "/pemdes/notifikasi"
-          : "/notifications";
+          : role === "super_admin"
+            ? "/superadmin/notifikasi"
+            : "/notifications";
     navigate(notifPath);
   };
 

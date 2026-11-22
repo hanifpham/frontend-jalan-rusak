@@ -1,7 +1,8 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { useAuth } from "@/features/auth/useAuth";
 import { useSettings } from "@/hooks/useSettings";
 import { useAdminLaporan } from "../api/useAdminPemdesData";
+import { getDateRangeFromFilter } from "@/lib/date";
 import { ReportPageHeader } from "@/components/reports/ReportPageHeader";
 import { ReportScopeChips } from "@/components/reports/ReportScopeChips";
 import {
@@ -26,142 +27,56 @@ export function AdminPemdesReportsPage(): React.JSX.Element {
         ? `Wilayah #${user.wilayahId}`
         : undefined;
 
-  // Filter and pagination states
+  // Pagination states (standard pageSize = 10)
+  const [page, setPage] = useState(1);
+  const pageSize = 10;
+
+  // Filter and sorting states
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [status, setStatus] = useState<StatusFilterValue>("all");
   const [severity, setSeverity] = useState<SeverityFilterValue>("all");
-  const [dateFilter, setDateFilter] = useState<DateFilterValue>("this_month");
+  const [dateFilter, setDateFilter] = useState<DateFilterValue>("all");
   const [sortBy, setSortBy] = useState<SortFilterValue>("newest");
-  const [page, setPage] = useState(1);
-  const pageSize = 5;
 
-  // Query live backend endpoint: GET /api/admin/laporan
-  // Fetch dataset for client-side filtering and pagination consistency
+  // Debounce search query by 300ms before sending to backend API
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search);
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  // Derive date range for backend query
+  const { start_date, end_date } = useMemo(
+    () => getDateRangeFromFilter(dateFilter),
+    [dateFilter],
+  );
+
+  // Query live backend endpoint with true server-side filtering, sorting & pagination
   const {
     data: laporanData,
     isLoading,
     error,
     refetch,
   } = useAdminLaporan({
-    limit: 100,
+    page,
+    limit: pageSize,
+    status: status !== "all" ? status : undefined,
+    severity: severity !== "all" ? severity : undefined,
+    search: debouncedSearch.trim() || undefined,
+    start_date,
+    end_date,
+    sort_by: sortBy === "oldest" ? "oldest" : "newest",
   });
 
-  const rawReports = useMemo(
-    () => laporanData?.reports || [],
-    [laporanData?.reports],
-  );
-
-  // Client-side filtering & sorting on verified dataset
-  const filteredReports = useMemo(() => {
-    let list = [...rawReports];
-
-    // 1. Search keyword filtering
-    if (search.trim()) {
-      const q = search.trim().toLowerCase();
-      list = list.filter((r) => {
-        const titleMatch = r.title ? r.title.toLowerCase().includes(q) : false;
-        const descMatch = r.description
-          ? r.description.toLowerCase().includes(q)
-          : false;
-        const reporterMatch = r.reporterName
-          ? r.reporterName.toLowerCase().includes(q)
-          : false;
-        const roadMatch = r.roadName
-          ? r.roadName.toLowerCase().includes(q)
-          : false;
-        const damageMatch = r.damageType
-          ? r.damageType.toLowerCase().includes(q)
-          : false;
-        return (
-          titleMatch || descMatch || reporterMatch || roadMatch || damageMatch
-        );
-      });
-    }
-
-    // 2. Status filtering
-    if (status !== "all") {
-      list = list.filter(
-        (r) => (r.status || "").toLowerCase() === status.toLowerCase(),
-      );
-    }
-
-    // 3. Severity filtering
-    if (severity !== "all") {
-      list = list.filter(
-        (r) =>
-          (r.severity || "sedang").toLowerCase() === severity.toLowerCase(),
-      );
-    }
-
-    // 4. Date filtering
-    if (dateFilter !== "all") {
-      const now = new Date();
-      list = list.filter((r) => {
-        if (!r.createdAt) return true;
-        const itemDate = new Date(r.createdAt);
-        if (isNaN(itemDate.getTime())) return true;
-
-        if (dateFilter === "today") {
-          return (
-            itemDate.getDate() === now.getDate() &&
-            itemDate.getMonth() === now.getMonth() &&
-            itemDate.getFullYear() === now.getFullYear()
-          );
-        }
-
-        if (dateFilter === "this_week") {
-          const sevenDaysAgo = new Date();
-          sevenDaysAgo.setDate(now.getDate() - 7);
-          sevenDaysAgo.setHours(0, 0, 0, 0);
-          return itemDate >= sevenDaysAgo && itemDate <= now;
-        }
-
-        if (dateFilter === "this_month") {
-          // "Bulan Ini" in operational context: current calendar month OR rolling last 30 days
-          const thirtyDaysAgo = new Date();
-          thirtyDaysAgo.setDate(now.getDate() - 30);
-          thirtyDaysAgo.setHours(0, 0, 0, 0);
-
-          const isCurrentCalendarMonth =
-            itemDate.getMonth() === now.getMonth() &&
-            itemDate.getFullYear() === now.getFullYear();
-
-          const isWithinLast30Days =
-            itemDate >= thirtyDaysAgo && itemDate <= now;
-
-          return isCurrentCalendarMonth || isWithinLast30Days;
-        }
-
-        return true;
-      });
-    }
-
-    // 5. Sorting
-    list.sort((a, b) => {
-      const dateA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
-      const dateB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
-      if (sortBy === "oldest") {
-        if (dateA !== dateB) return dateA - dateB;
-        return (a.id ?? 0) - (b.id ?? 0);
-      }
-      // 'newest' default
-      if (dateB !== dateA) return dateB - dateA;
-      return (b.id ?? 0) - (a.id ?? 0);
-    });
-
-    return list;
-  }, [rawReports, search, status, severity, dateFilter, sortBy]);
-
-  // Paginated records for table display
-  const displayedReports = useMemo(() => {
-    const start = (page - 1) * pageSize;
-    return filteredReports.slice(start, start + pageSize);
-  }, [filteredReports, page, pageSize]);
+  const displayedReports = laporanData?.reports || [];
+  const totalReports = laporanData?.total || 0;
 
   // Handlers with page reset
   const handleSearchChange = (val: string) => {
     setSearch(val);
-    setPage(1);
   };
 
   const handleStatusChange = (val: StatusFilterValue) => {
@@ -181,19 +96,25 @@ export function AdminPemdesReportsPage(): React.JSX.Element {
 
   const handleSortByChange = (val: SortFilterValue) => {
     setSortBy(val);
+    setPage(1);
   };
 
   const handleResetFilters = () => {
     setSearch("");
+    setDebouncedSearch("");
     setStatus("all");
     setSeverity("all");
-    setDateFilter("this_month");
+    setDateFilter("all");
     setSortBy("newest");
     setPage(1);
   };
 
-  const totalFilteredReports = filteredReports.length;
-  const totalRawReports = rawReports.length;
+  const isFiltered =
+    (status !== "all" ||
+      severity !== "all" ||
+      debouncedSearch.trim() !== "" ||
+      dateFilter !== "all") &&
+    totalReports === 0;
 
   return (
     <div className="flex flex-col gap-6 max-w-full">
@@ -203,7 +124,7 @@ export function AdminPemdesReportsPage(): React.JSX.Element {
       {/* 2. Scope Chips (Lokasi, Wewenang & Counter) */}
       <ReportScopeChips
         villageName={villageName}
-        totalReports={totalFilteredReports}
+        totalReports={totalReports}
         isLoading={isLoading}
       />
 
@@ -231,14 +152,14 @@ export function AdminPemdesReportsPage(): React.JSX.Element {
           onRetry={refetch}
           villageName={villageName}
           density={settings?.preferences?.report_display_preference}
-          isFiltered={totalRawReports > 0 && totalFilteredReports === 0}
+          isFiltered={isFiltered}
           onResetFilters={handleResetFilters}
         />
 
-        {/* Table Footer with Summary & Dynamic Pagination */}
+        {/* Table Footer with Summary & Server-side Pagination */}
         <ReportPagination
           currentPage={page}
-          totalItems={totalFilteredReports}
+          totalItems={totalReports}
           pageSize={pageSize}
           onPageChange={setPage}
         />

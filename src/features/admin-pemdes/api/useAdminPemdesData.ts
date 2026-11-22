@@ -44,6 +44,9 @@ export interface BackendLaporanItem {
   longitude: number;
   image_url: string;
   tipe_kerusakan: string;
+  severity?: string;
+  ai_model?: string;
+  ai_confidence?: number;
   status: string;
   ditugaskan_ke: string;
   foto_bukti: string;
@@ -61,23 +64,12 @@ export interface BackendLaporanResponse {
  * Normalizes backend LaporanKerusakan model into the frontend domain Report model.
  */
 export function normalizeBackendReport(item: BackendLaporanItem): Report {
-  let severity: Severity = 'sedang';
-  const tipeLower = (item.tipe_kerusakan || '').toLowerCase();
-  const descLower = (item.deskripsi || '').toLowerCase();
-  const titleLower = (item.judul || '').toLowerCase();
-
-  // Infer reasonable severity for UI display based on damage description if available
-  if (
-    tipeLower.includes('parah') ||
-    tipeLower.includes('amblas') ||
-    descLower.includes('parah') ||
-    descLower.includes('longsor') ||
-    titleLower.includes('parah') ||
-    titleLower.includes('amblas')
-  ) {
-    severity = 'berat';
-  } else if (tipeLower.includes('ringan') || descLower.includes('ringan')) {
-    severity = 'ringan';
+  let severity: Severity = 'belum_dinilai';
+  const rawSev = (item.severity || '').toLowerCase();
+  if (rawSev === 'ringan' || rawSev === 'sedang' || rawSev === 'berat') {
+    severity = rawSev;
+  } else {
+    severity = 'belum_dinilai';
   }
 
   const rawStatus = item.status ? String(item.status).toLowerCase() : 'menunggu';
@@ -117,6 +109,8 @@ export function normalizeBackendReport(item: BackendLaporanItem): Report {
     reporterName: item.user?.name,
     reporterEmail: item.user?.email,
     villageName: item.wilayah?.nama,
+    aiModel: item.ai_model,
+    aiConfidence: item.ai_confidence,
   };
 }
 
@@ -142,6 +136,10 @@ export function useAdminLaporan(options?: {
   limit?: number;
   page?: number;
   jenis_jalan?: string;
+  severity?: string;
+  start_date?: string;
+  end_date?: string;
+  sort_by?: 'newest' | 'oldest';
 }) {
   return useQuery({
     queryKey: ['admin', 'laporan', options],
@@ -152,6 +150,10 @@ export function useAdminLaporan(options?: {
       if (options?.limit) params['limit'] = options.limit;
       if (options?.page) params['page'] = options.page;
       if (options?.jenis_jalan) params['jenis_jalan'] = options.jenis_jalan;
+      if (options?.severity && options.severity !== 'all') params['severity'] = options.severity;
+      if (options?.start_date) params['start_date'] = options.start_date;
+      if (options?.end_date) params['end_date'] = options.end_date;
+      if (options?.sort_by) params['sort_by'] = options.sort_by;
 
       const response = await apiClient.get<BackendLaporanResponse>('/admin/laporan', { params });
       return {
@@ -235,6 +237,41 @@ export function useUpdateReportStatus() {
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['admin', 'laporan'] });
       queryClient.invalidateQueries({ queryKey: ['admin', 'dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'map'] });
+      queryClient.invalidateQueries({
+        queryKey: ['admin', 'laporan', 'detail', String(variables.id)],
+      });
+    },
+  });
+}
+
+export interface UpdateReportSeverityPayload {
+  id: number | string;
+  severity: Severity;
+}
+
+/**
+ * Hook to update official report severity via PUT /api/admin/laporan/:id/severity
+ */
+export function useUpdateReportSeverity() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (payload: UpdateReportSeverityPayload) => {
+      const response = await apiClient.put<{
+        status: string;
+        message: string;
+        data: BackendLaporanItem;
+      }>(`/admin/laporan/${payload.id}/severity`, {
+        severity: payload.severity,
+      });
+
+      return response;
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['admin', 'laporan'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['admin', 'map'] });
       queryClient.invalidateQueries({
         queryKey: ['admin', 'laporan', 'detail', String(variables.id)],
       });
@@ -384,19 +421,12 @@ export interface BackendMapReportsResponse {
 export function normalizeBackendMapReport(item: BackendMapReportItem): AdminMapReport {
   const normalizedStatus = (item.status?.toLowerCase() as ReportStatus) || 'menunggu';
 
-  let severity: Severity = 'sedang';
-  const tipeLower = (item.tipe_kerusakan || '').toLowerCase();
-  const titleLower = (item.judul || '').toLowerCase();
-  if (
-    tipeLower.includes('parah') ||
-    tipeLower.includes('amblas') ||
-    tipeLower.includes('longsor') ||
-    titleLower.includes('parah') ||
-    titleLower.includes('amblas')
-  ) {
-    severity = 'berat';
-  } else if (tipeLower.includes('ringan') || titleLower.includes('ringan')) {
-    severity = 'ringan';
+  let severity: Severity = 'belum_dinilai';
+  const rawSev = (item.severity || '').toLowerCase();
+  if (rawSev === 'ringan' || rawSev === 'sedang' || rawSev === 'berat') {
+    severity = rawSev;
+  } else {
+    severity = 'belum_dinilai';
   }
 
   return {
@@ -420,7 +450,7 @@ export function normalizeBackendMapReport(item: BackendMapReportItem): AdminMapR
 /**
  * Hook to fetch verified reports for GIS Map from GET /api/admin/map/laporan
  */
-export function useAdminMapReports(params?: { jenis_jalan?: string; status?: string }) {
+export function useAdminMapReports(params?: { jenis_jalan?: string; status?: string; severity?: string }) {
   return useQuery({
     queryKey: ['admin', 'map', 'laporan', params],
     queryFn: async () => {
@@ -430,6 +460,9 @@ export function useAdminMapReports(params?: { jenis_jalan?: string; status?: str
       }
       if (params?.status && params.status !== 'all') {
         queryParams['status'] = params.status;
+      }
+      if (params?.severity && params.severity !== 'all') {
+        queryParams['severity'] = params.severity;
       }
 
       const response = await apiClient.get<BackendMapReportsResponse>('/admin/map/laporan', {

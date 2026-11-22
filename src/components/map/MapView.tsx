@@ -216,12 +216,15 @@ export function MapView({
       }
 
       // Severity info
-      const severityLower = (report.severity || "sedang").toLowerCase();
-      let severityLabel = "Sedang";
-      let severityBadgeBg = "bg-amber-500/20 text-amber-800 dark:text-amber-300 border-amber-500/40";
+      const severityLower = (report.severity || "belum_dinilai").toLowerCase();
+      let severityLabel = "Belum Dinilai";
+      let severityBadgeBg = "bg-slate-500/20 text-slate-800 dark:text-slate-300 border-slate-500/40";
       if (severityLower === "berat") {
         severityLabel = "Berat";
         severityBadgeBg = "bg-red-500/20 text-red-800 dark:text-red-300 border-red-500/40";
+      } else if (severityLower === "sedang") {
+        severityLabel = "Sedang";
+        severityBadgeBg = "bg-amber-500/20 text-amber-800 dark:text-amber-300 border-amber-500/40";
       } else if (severityLower === "ringan") {
         severityLabel = "Ringan";
         severityBadgeBg = "bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border-emerald-500/40";

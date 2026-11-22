@@ -7,7 +7,7 @@ export type Role = 'warga' | 'admin_pemdes' | 'admin_pu' | 'super_admin';
 
 export type ReportStatus = 'menunggu' | 'proses' | 'selesai' | 'ditolak';
 
-export type Severity = 'ringan' | 'sedang' | 'berat';
+export type Severity = 'ringan' | 'sedang' | 'berat' | 'belum_dinilai';
 
 export type RoadAuthority =
   | 'desa'
@@ -96,6 +96,8 @@ export interface Report {
   severity?: Severity;
   severityScore?: number;
   priorityScore?: number;
+  aiModel?: string;
+  aiConfidence?: number;
   detections?: Detection[];
   assignedTo?: string;
   handlingNote?: string;
@@ -116,6 +118,7 @@ export interface BackendMapReportItem {
   latitude: number;
   longitude: number;
   status: string;
+  severity?: string;
   tipe_kerusakan: string;
   jenis_jalan: string;
   image_url?: string;

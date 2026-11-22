@@ -10,6 +10,7 @@ import { ReportDetectionCard } from "@/components/reports/ReportDetectionCard";
 import { ReportLocationCard } from "@/components/reports/ReportLocationCard";
 import { ReportInformationCard } from "@/components/reports/ReportInformationCard";
 import { ReportStatusUpdateCard } from "@/components/reports/ReportStatusUpdateCard";
+import { ReportSeverityUpdateCard } from "@/components/reports/ReportSeverityUpdateCard";
 import { ReportChatCard } from "@/components/reports/ReportChatCard";
 
 export function AdminPemdesReportDetailPage(): React.JSX.Element {
@@ -196,7 +197,8 @@ export function AdminPemdesReportDetailPage(): React.JSX.Element {
           <ReportDetectionCard
             damageType={report.damageType}
             detections={report.detections}
-            modelVersion={undefined}
+            modelVersion={report.aiModel}
+            confidence={report.aiConfidence}
           />
 
           {/* Card 3: Lokasi Laporan */}
@@ -214,12 +216,20 @@ export function AdminPemdesReportDetailPage(): React.JSX.Element {
           />
         </div>
 
-        {/* RIGHT COLUMN: Informasi Laporan, Update Status Penanganan, Chat */}
+        {/* RIGHT COLUMN: Informasi Laporan, Penilaian Severity, Update Status Penanganan, Chat */}
         <div className="lg:col-span-5 flex flex-col gap-6">
           {/* Card 1: Informasi Laporan */}
           <ReportInformationCard report={report} />
 
-          {/* Card 2: Update Status Penanganan */}
+          {/* Card 2: Penilaian Tingkat Keparahan Resmi */}
+          <ReportSeverityUpdateCard
+            reportId={report.id}
+            initialSeverity={report.severity}
+            isAuthorized={report.roadAuthority === "desa"}
+            authorityLabel="Jalan Desa"
+          />
+
+          {/* Card 3: Update Status Penanganan */}
           <ReportStatusUpdateCard
             reportId={report.id}
             initialStatus={report.status}
@@ -227,7 +237,7 @@ export function AdminPemdesReportDetailPage(): React.JSX.Element {
             existingEvidenceUrl={report.repairEvidenceUrl}
           />
 
-          {/* Card 3: Chat dengan Pelapor */}
+          {/* Card 4: Chat dengan Pelapor */}
           <ReportChatCard
             reportId={report.id}
             reporterName={report.reporterName}

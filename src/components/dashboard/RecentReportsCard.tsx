@@ -169,7 +169,7 @@ export function RecentReportsCard({
 
                     {/* Column 2: Tingkat (Severity) */}
                     <td className="py-3.5 px-4 whitespace-nowrap">
-                      <SeverityBadge severity={report.severity || "sedang"} />
+                      <SeverityBadge severity={report.severity || "belum_dinilai"} />
                     </td>
 
                     {/* Column 3: Status */}

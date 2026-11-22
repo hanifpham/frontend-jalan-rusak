@@ -26,7 +26,12 @@ export type AuthorityFilterValue =
   | "kabupaten"
   | "provinsi"
   | "nasional";
-export type SeverityFilterValue = "all" | "ringan" | "sedang" | "berat";
+export type SeverityFilterValue =
+  | "all"
+  | "ringan"
+  | "sedang"
+  | "berat"
+  | "belum_dinilai";
 export type DateFilterValue = "all" | "today" | "this_week" | "this_month";
 export type SortFilterValue = "newest" | "oldest" | "default";
 
@@ -40,6 +45,7 @@ export interface ReportFiltersProps {
   allowedAuthorities?: AuthorityFilterValue[];
   severity: SeverityFilterValue;
   onSeverityChange: (severity: SeverityFilterValue) => void;
+  severityDisabled?: boolean;
   dateFilter: DateFilterValue;
   onDateFilterChange: (dateFilter: DateFilterValue) => void;
   sortBy: SortFilterValue;
@@ -59,6 +65,7 @@ export function ReportFilters({
   allowedAuthorities,
   severity,
   onSeverityChange,
+  severityDisabled = false,
   dateFilter,
   onDateFilterChange,
   sortBy,
@@ -121,6 +128,7 @@ export function ReportFilters({
     ringan: "Ringan",
     sedang: "Sedang",
     berat: "Berat",
+    belum_dinilai: "Belum Dinilai",
   };
 
   const dateLabels: Record<DateFilterValue, string> = {
@@ -309,68 +317,102 @@ export function ReportFilters({
         )}
 
         {/* 3. Keparahan / Severity Filter */}
-        <div className="relative">
-          <button
-            type="button"
-            onClick={() => toggleDropdown("severity")}
-            className={cn(
-              "inline-flex items-center gap-2 bg-white dark:bg-[#0D1A2D] hover:bg-canvas dark:hover:bg-white/5 border border-blue-pale/50 dark:border-white/10 px-4 py-2 rounded-full text-[13px] font-medium text-navy-deepest dark:text-white shadow-xs transition-colors cursor-pointer",
-              openDropdown === "severity" &&
-                "ring-2 ring-blue-medium/30 border-blue-medium",
-            )}
-            aria-expanded={openDropdown === "severity"}
-            aria-haspopup="true"
+        {severityDisabled ? (
+          <div
+            className="relative"
+            title="Filter tingkat keparahan dinonaktifkan sementara karena klasifikasi keparahan belum tersimpan di database backend"
           >
-            <AlertTriangle
-              className="w-4 h-4 text-blue-medium shrink-0"
-              aria-hidden="true"
-            />
-            <span>
-              Keparahan:{" "}
-              <b className="font-semibold text-navy-deepest dark:text-blue-pale">
-                {severityLabels[severity]}
-              </b>
-            </span>
-            <ChevronDown
+            <button
+              type="button"
+              disabled
+              className="inline-flex items-center gap-2 bg-slate-50 dark:bg-white/5 border border-blue-pale/40 dark:border-white/10 px-4 py-2 rounded-full text-[13px] font-medium text-muted/70 dark:text-[#8FA4BA]/70 shadow-xs cursor-not-allowed opacity-80 select-none"
+              aria-disabled="true"
+            >
+              <AlertTriangle
+                className="w-4 h-4 text-muted/60 dark:text-[#8FA4BA]/60 shrink-0"
+                aria-hidden="true"
+              />
+              <span>
+                Keparahan:{" "}
+                <b className="font-semibold text-muted dark:text-[#8FA4BA]">
+                  Semua
+                </b>
+              </span>
+              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-slate-200/60 dark:bg-white/10 text-slate-500 dark:text-slate-400 font-medium">
+                Nonaktif
+              </span>
+            </button>
+          </div>
+        ) : (
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => toggleDropdown("severity")}
               className={cn(
-                "w-3.5 h-3.5 text-muted dark:text-[#8FA4BA] transition-transform duration-200",
-                openDropdown === "severity" && "rotate-180",
+                "inline-flex items-center gap-2 bg-white dark:bg-[#0D1A2D] hover:bg-canvas dark:hover:bg-white/5 border border-blue-pale/50 dark:border-white/10 px-4 py-2 rounded-full text-[13px] font-medium text-navy-deepest dark:text-white shadow-xs transition-colors cursor-pointer",
+                openDropdown === "severity" &&
+                  "ring-2 ring-blue-medium/30 border-blue-medium",
               )}
-              aria-hidden="true"
-            />
-          </button>
+              aria-expanded={openDropdown === "severity"}
+              aria-haspopup="true"
+            >
+              <AlertTriangle
+                className="w-4 h-4 text-blue-medium shrink-0"
+                aria-hidden="true"
+              />
+              <span>
+                Keparahan:{" "}
+                <b className="font-semibold text-navy-deepest dark:text-blue-pale">
+                  {severityLabels[severity]}
+                </b>
+              </span>
+              <ChevronDown
+                className={cn(
+                  "w-3.5 h-3.5 text-muted dark:text-[#8FA4BA] transition-transform duration-200",
+                  openDropdown === "severity" && "rotate-180",
+                )}
+                aria-hidden="true"
+              />
+            </button>
 
-          {openDropdown === "severity" && (
-            <div className="absolute left-0 mt-2 w-48 bg-white dark:bg-[#0D1A2D] border border-blue-pale/50 dark:border-white/10 rounded-2xl shadow-xl py-2 z-50 animate-in fade-in zoom-in-95 duration-100">
-              {(
-                ["all", "ringan", "sedang", "berat"] as SeverityFilterValue[]
-              ).map((val) => (
-                <button
-                  key={val}
-                  type="button"
-                  onClick={() => {
-                    onSeverityChange(val);
-                    setOpenDropdown(null);
-                  }}
-                  className={cn(
-                    "w-full text-left px-4 py-2 text-[13px] flex items-center justify-between hover:bg-canvas dark:hover:bg-white/5 transition-colors cursor-pointer",
-                    severity === val
-                      ? "font-bold text-navy-primary dark:text-blue-pale bg-blue-pale/20 dark:bg-[#5483B3]/20"
-                      : "text-navy-deepest dark:text-[#AFC0D4]",
-                  )}
-                >
-                  <span>{severityLabels[val]}</span>
-                  {severity === val && (
-                    <Check
-                      className="w-4 h-4 text-navy-primary dark:text-blue-pale"
-                      aria-hidden="true"
-                    />
-                  )}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+            {openDropdown === "severity" && (
+              <div className="absolute left-0 mt-2 w-48 bg-white dark:bg-[#0D1A2D] border border-blue-pale/50 dark:border-white/10 rounded-2xl shadow-xl py-2 z-50 animate-in fade-in zoom-in-95 duration-100">
+                {(
+                  [
+                    "all",
+                    "ringan",
+                    "sedang",
+                    "berat",
+                    "belum_dinilai",
+                  ] as SeverityFilterValue[]
+                ).map((val) => (
+                  <button
+                    key={val}
+                    type="button"
+                    onClick={() => {
+                      onSeverityChange(val);
+                      setOpenDropdown(null);
+                    }}
+                    className={cn(
+                      "w-full text-left px-4 py-2 text-[13px] flex items-center justify-between hover:bg-canvas dark:hover:bg-white/5 transition-colors cursor-pointer",
+                      severity === val
+                        ? "font-bold text-navy-primary dark:text-blue-pale bg-blue-pale/20 dark:bg-[#5483B3]/20"
+                        : "text-navy-deepest dark:text-[#AFC0D4]",
+                    )}
+                  >
+                    <span>{severityLabels[val]}</span>
+                    {severity === val && (
+                      <Check
+                        className="w-4 h-4 text-navy-primary dark:text-blue-pale"
+                        aria-hidden="true"
+                      />
+                    )}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* 4. Tanggal / Date Filter */}
         <div className="relative">

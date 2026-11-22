@@ -74,3 +74,53 @@ export function formatDateTimeIndo(dateStr?: string | null): string {
 
   return `${day} ${month} ${year} • ${hours}:${minutes} WIB`;
 }
+
+/**
+ * Formats a Date object to YYYY-MM-DD string in local timezone
+ */
+export function formatDateToYMD(d: Date): string {
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+/**
+ * Maps DateFilterValue ('all' | 'today' | 'this_week' | 'this_month')
+ * to backend-compatible start_date and end_date strings (YYYY-MM-DD).
+ */
+export function getDateRangeFromFilter(dateFilter: 'all' | 'today' | 'this_week' | 'this_month'): {
+  start_date?: string;
+  end_date?: string;
+} {
+  if (dateFilter === 'all') return {};
+
+  const now = new Date();
+  const endDate = formatDateToYMD(now);
+
+  if (dateFilter === 'today') {
+    return {
+      start_date: endDate,
+      end_date: endDate,
+    };
+  }
+
+  if (dateFilter === 'this_week') {
+    const sevenDaysAgo = new Date(now);
+    sevenDaysAgo.setDate(now.getDate() - 7);
+    return {
+      start_date: formatDateToYMD(sevenDaysAgo),
+      end_date: endDate,
+    };
+  }
+
+  if (dateFilter === 'this_month') {
+    const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    return {
+      start_date: formatDateToYMD(firstDayOfMonth),
+      end_date: endDate,
+    };
+  }
+
+  return {};
+}

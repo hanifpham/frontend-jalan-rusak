@@ -22,7 +22,12 @@ export type MapAuthorityFilter =
   | "kabupaten"
   | "provinsi"
   | "nasional";
-export type MapSeverityFilter = "all" | "ringan" | "sedang" | "berat";
+export type MapSeverityFilter =
+  | "all"
+  | "ringan"
+  | "sedang"
+  | "berat"
+  | "belum_dinilai";
 export type MapDateFilter = "all" | "today" | "this_week" | "this_month";
 export type MapSortFilter = "default" | "title_asc" | "title_desc" | "status";
 
@@ -117,6 +122,7 @@ export function MapFilters({
     ringan: "Ringan",
     sedang: "Sedang",
     berat: "Berat",
+    belum_dinilai: "Belum Dinilai",
   };
 
   const dateLabels: Record<MapDateFilter, string> = {
@@ -340,7 +346,13 @@ export function MapFilters({
           {openDropdown === "severity" && (
             <div className="absolute left-0 mt-2 w-48 bg-white dark:bg-[#0D1A2D] border border-blue-pale/50 dark:border-white/10 rounded-2xl shadow-xl py-2 z-50 animate-in fade-in zoom-in-95 duration-100">
               {(
-                ["all", "ringan", "sedang", "berat"] as MapSeverityFilter[]
+                [
+                  "all",
+                  "ringan",
+                  "sedang",
+                  "berat",
+                  "belum_dinilai",
+                ] as MapSeverityFilter[]
               ).map((val) => (
                 <button
                   key={val}

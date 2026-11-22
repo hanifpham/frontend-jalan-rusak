@@ -6,14 +6,17 @@ export interface ReportDetectionCardProps {
   damageType?: string;
   detections?: Detection[];
   modelVersion?: string;
+  confidence?: number;
 }
 
 export function ReportDetectionCard({
   damageType,
   detections,
   modelVersion,
+  confidence,
 }: ReportDetectionCardProps): React.JSX.Element {
   const hasDetections = Boolean(detections && detections.length > 0);
+  const hasAIMetadata = Boolean(modelVersion || confidence !== undefined);
 
   return (
     <div className="bg-white dark:bg-[#0D1A2D] rounded-card border border-blue-pale/40 dark:border-[rgba(193,232,255,0.12)] shadow-sm p-6 flex flex-col gap-4">
@@ -41,7 +44,7 @@ export function ReportDetectionCard({
         </span>
       </div>
 
-      {/* Detections List or Honest Backend Gap State */}
+      {/* Detections List, Real AI Metadata, or Honest Backend Gap State */}
       {hasDetections && detections ? (
         <div className="flex flex-col divide-y divide-gray-100 dark:divide-white/10">
           {detections.map((item, idx) => (
@@ -96,6 +99,45 @@ export function ReportDetectionCard({
             </div>
           ))}
         </div>
+      ) : hasAIMetadata ? (
+        <div className="flex flex-col gap-3">
+          <div className="grid grid-cols-2 gap-3 bg-canvas/60 dark:bg-[#12233A] rounded-xl p-3 text-center">
+            <div className="flex flex-col">
+              <span className="text-[11px] text-muted dark:text-[#8FA4BA]">
+                Confidence Deteksi AI
+              </span>
+              <span className="text-[16px] font-extrabold text-navy-deepest dark:text-white">
+                {typeof confidence === "number" && !isNaN(confidence)
+                  ? `${Math.round(confidence > 1 ? confidence : confidence * 100)}%`
+                  : "—"}
+              </span>
+            </div>
+            <div className="flex flex-col">
+              <span className="text-[11px] text-muted dark:text-[#8FA4BA]">
+                Model Deteksi
+              </span>
+              <span className="text-[14px] font-bold text-navy-deepest dark:text-white truncate">
+                {modelVersion || "YOLOv11"}
+              </span>
+            </div>
+          </div>
+
+          {damageType && (
+            <div className="p-3.5 bg-blue-pale/15 dark:bg-[#5483B3]/10 rounded-xl border border-blue-pale/40 dark:border-white/10 flex items-center justify-between gap-3">
+              <div className="flex flex-col min-w-0">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-muted dark:text-[#8FA4BA]">
+                  Label Kerusakan Terdeteksi
+                </span>
+                <span className="text-[14px] font-bold text-navy-deepest dark:text-white mt-0.5 truncate">
+                  {damageType}
+                </span>
+              </div>
+              <span className="text-[11px] font-semibold text-navy-primary dark:text-blue-pale bg-white dark:bg-[#0D1A2D] px-2.5 py-1 rounded-full border border-blue-pale/50 dark:border-white/10 shrink-0">
+                Hasil AI Mobile
+              </span>
+            </div>
+          )}
+        </div>
       ) : (
         /* Honest Backend-Gap State (Rule 7: Never fabricate fake detections) */
         <div className="flex flex-col gap-3">
@@ -142,8 +184,7 @@ export function ReportDetectionCard({
           aria-hidden="true"
         />
         <p className="leading-relaxed">
-          Confidence menunjukkan tingkat keyakinan model AI, bukan tingkat
-          keparahan kerusakan.
+          Tingkat keyakinan (confidence) dan label di atas merupakan hasil klasifikasi citra model AI. Tingkat keparahan (Ringan/Sedang/Berat) ditetapkan secara resmi oleh petugas verifikator instansi berwenang.
         </p>
       </div>
     </div>

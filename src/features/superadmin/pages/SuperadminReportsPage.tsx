@@ -1,8 +1,9 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { useSettings } from '@/hooks/useSettings';
-import { useAdminLaporan } from '@/features/admin-pemdes/api/useAdminPemdesData';
-import { ReportPageHeader } from '@/components/reports/ReportPageHeader';
-import { ReportScopeChips } from '@/components/reports/ReportScopeChips';
+import React, { useState, useEffect, useMemo } from "react";
+import { useSettings } from "@/hooks/useSettings";
+import { useAdminLaporan } from "@/features/admin-pemdes/api/useAdminPemdesData";
+import { getDateRangeFromFilter } from "@/lib/date";
+import { ReportPageHeader } from "@/components/reports/ReportPageHeader";
+import { ReportScopeChips } from "@/components/reports/ReportScopeChips";
 import {
   ReportFilters,
   type StatusFilterValue,
@@ -10,9 +11,9 @@ import {
   type SeverityFilterValue,
   type DateFilterValue,
   type SortFilterValue,
-} from '@/components/reports/ReportFilters';
-import { ReportTable } from '@/components/reports/ReportTable';
-import { ReportPagination } from '@/components/reports/ReportPagination';
+} from "@/components/reports/ReportFilters";
+import { ReportTable } from "@/components/reports/ReportTable";
+import { ReportPagination } from "@/components/reports/ReportPagination";
 
 export function SuperadminReportsPage(): React.JSX.Element {
   const { data: settings } = useSettings();
@@ -20,13 +21,13 @@ export function SuperadminReportsPage(): React.JSX.Element {
   const [page, setPage] = useState(1);
   const pageSize = 10;
 
-  const [search, setSearch] = useState('');
-  const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [status, setStatus] = useState<StatusFilterValue>('all');
-  const [authority, setAuthority] = useState<AuthorityFilterValue>('all');
-  const [severity, setSeverity] = useState<SeverityFilterValue>('all');
-  const [dateFilter, setDateFilter] = useState<DateFilterValue>('all');
-  const [sortBy, setSortBy] = useState<SortFilterValue>('newest');
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [status, setStatus] = useState<StatusFilterValue>("all");
+  const [authority, setAuthority] = useState<AuthorityFilterValue>("all");
+  const [severity, setSeverity] = useState<SeverityFilterValue>("all");
+  const [dateFilter, setDateFilter] = useState<DateFilterValue>("all");
+  const [sortBy, setSortBy] = useState<SortFilterValue>("newest");
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -36,7 +37,13 @@ export function SuperadminReportsPage(): React.JSX.Element {
     return () => clearTimeout(timer);
   }, [search]);
 
-  // Query live backend endpoint with server-side filtering
+  // Derive date range for backend query
+  const { start_date, end_date } = useMemo(
+    () => getDateRangeFromFilter(dateFilter),
+    [dateFilter],
+  );
+
+  // Query live backend endpoint with server-side filtering, sorting & pagination
   const {
     data: laporanData,
     isLoading,
@@ -45,81 +52,20 @@ export function SuperadminReportsPage(): React.JSX.Element {
   } = useAdminLaporan({
     page,
     limit: pageSize,
-    status: status !== 'all' ? status : undefined,
+    status: status !== "all" ? status : undefined,
+    severity: severity !== "all" ? severity : undefined,
     search: debouncedSearch.trim() || undefined,
-    jenis_jalan: authority !== 'all' ? authority : undefined,
+    jenis_jalan: authority !== "all" ? authority : undefined,
+    start_date,
+    end_date,
+    sort_by: sortBy === "oldest" ? "oldest" : "newest",
   });
 
-  const rawReports = useMemo(() => {
-    let list = laporanData?.reports || [];
-    if (authority !== 'all') {
-      list = list.filter(
-        (r) => (r.roadAuthority || '').toLowerCase() === authority.toLowerCase()
-      );
-    }
-    return list;
-  }, [laporanData?.reports, authority]);
-
-  const displayedReports = useMemo(() => {
-    let list = [...rawReports];
-
-    if (severity !== 'all') {
-      list = list.filter(
-        (r) => (r.severity || 'sedang').toLowerCase() === severity.toLowerCase()
-      );
-    }
-
-    if (dateFilter !== 'all') {
-      const now = new Date();
-      list = list.filter((r) => {
-        if (!r.createdAt) return true;
-        const itemDate = new Date(r.createdAt);
-        if (isNaN(itemDate.getTime())) return true;
-
-        if (dateFilter === 'today') {
-          return (
-            itemDate.getDate() === now.getDate() &&
-            itemDate.getMonth() === now.getMonth() &&
-            itemDate.getFullYear() === now.getFullYear()
-          );
-        }
-
-        if (dateFilter === 'this_week') {
-          const sevenDaysAgo = new Date();
-          sevenDaysAgo.setDate(now.getDate() - 7);
-          sevenDaysAgo.setHours(0, 0, 0, 0);
-          return itemDate >= sevenDaysAgo && itemDate <= now;
-        }
-
-        if (dateFilter === 'this_month') {
-          const thirtyDaysAgo = new Date();
-          thirtyDaysAgo.setDate(now.getDate() - 30);
-          thirtyDaysAgo.setHours(0, 0, 0, 0);
-
-          const isCurrentCalendarMonth =
-            itemDate.getMonth() === now.getMonth() &&
-            itemDate.getFullYear() === now.getFullYear();
-
-          const isWithinLast30Days =
-            itemDate >= thirtyDaysAgo && itemDate <= now;
-
-          return isCurrentCalendarMonth || isWithinLast30Days;
-        }
-
-        return true;
-      });
-    }
-
-    if (sortBy === 'oldest') {
-      list.reverse();
-    }
-
-    return list;
-  }, [rawReports, severity, dateFilter, sortBy]);
+  const displayedReports = laporanData?.reports || [];
+  const totalReports = laporanData?.total ?? 0;
 
   const handleSearchChange = (val: string) => {
     setSearch(val);
-    setPage(1);
   };
 
   const handleStatusChange = (val: StatusFilterValue) => {
@@ -148,27 +94,26 @@ export function SuperadminReportsPage(): React.JSX.Element {
   };
 
   const handleResetFilters = () => {
-    setSearch('');
-    setDebouncedSearch('');
-    setStatus('all');
-    setAuthority('all');
-    setSeverity('all');
-    setDateFilter('all');
-    setSortBy('newest');
+    setSearch("");
+    setDebouncedSearch("");
+    setStatus("all");
+    setAuthority("all");
+    setSeverity("all");
+    setDateFilter("all");
+    setSortBy("newest");
     setPage(1);
   };
 
-  const totalReports = laporanData?.total ?? 0;
   const isFiltered =
-    (status !== 'all' ||
-      authority !== 'all' ||
-      debouncedSearch.trim() !== '' ||
-      severity !== 'all' ||
-      dateFilter !== 'all') &&
-    (totalReports === 0 || displayedReports.length === 0);
+    (status !== "all" ||
+      authority !== "all" ||
+      severity !== "all" ||
+      debouncedSearch.trim() !== "" ||
+      dateFilter !== "all") &&
+    totalReports === 0;
 
   const scopeLabelDisplay = useMemo(() => {
-    if (authority === 'all') return 'Semua Kewenangan';
+    if (authority === "all") return "Semua Kewenangan";
     return `Jalan ${authority.charAt(0).toUpperCase() + authority.slice(1)}`;
   }, [authority]);
 

@@ -69,6 +69,12 @@ const severityConfig: Record<
     text: 'text-severity-berat',
     dot: 'bg-severity-berat',
   },
+  belum_dinilai: {
+    label: 'BELUM DINILAI',
+    bg: 'bg-slate-100 dark:bg-white/10',
+    text: 'text-slate-600 dark:text-slate-300',
+    dot: 'bg-slate-400',
+  },
 };
 
 export function StatusBadge({ status, className, ...props }: StatusBadgeProps) {

@@ -25,6 +25,7 @@ export function SuperadminMapPage(): React.JSX.Element {
 
   const { data: mapData, isLoading, error, refetch } = useAdminMapReports({
     jenis_jalan: authority !== 'all' ? authority : undefined,
+    severity: severity !== 'all' ? severity : undefined,
   });
 
   const rawReports = useMemo(() => {

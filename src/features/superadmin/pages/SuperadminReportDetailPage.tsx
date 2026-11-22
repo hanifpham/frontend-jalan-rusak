@@ -10,6 +10,7 @@ import { ReportDetectionCard } from '@/components/reports/ReportDetectionCard';
 import { ReportLocationCard } from '@/components/reports/ReportLocationCard';
 import { ReportInformationCard } from '@/components/reports/ReportInformationCard';
 import { ReportStatusUpdateCard } from '@/components/reports/ReportStatusUpdateCard';
+import { ReportSeverityUpdateCard } from '@/components/reports/ReportSeverityUpdateCard';
 import { ReportChatCard } from '@/components/reports/ReportChatCard';
 
 function formatRoadAuthorityLabel(authority?: string): string {
@@ -179,7 +180,8 @@ export function SuperadminReportDetailPage(): React.JSX.Element {
           <ReportDetectionCard
             damageType={report.damageType}
             detections={report.detections}
-            modelVersion={undefined}
+            modelVersion={report.aiModel}
+            confidence={report.aiConfidence}
           />
 
           <ReportLocationCard
@@ -192,9 +194,17 @@ export function SuperadminReportDetailPage(): React.JSX.Element {
           />
         </div>
 
-        {/* RIGHT COLUMN: Informasi, Update Status, Chat */}
+        {/* RIGHT COLUMN: Informasi, Penilaian Severity, Update Status, Chat */}
         <div className="lg:col-span-5 flex flex-col gap-6">
           <ReportInformationCard report={report} />
+
+          {/* Superadmin has authority to assess severity */}
+          <ReportSeverityUpdateCard
+            reportId={report.id}
+            initialSeverity={report.severity}
+            isAuthorized={true}
+            authorityLabel={authorityLabel}
+          />
 
           {/* Superadmin has full authority to update status on any road */}
           <ReportStatusUpdateCard

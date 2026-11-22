@@ -94,13 +94,14 @@ function SeverityPill({
 }: {
   severity?: Severity;
 }): React.JSX.Element {
-  if (!severity) {
+  if (!severity || severity === "belum_dinilai") {
     return (
       <span
-        className="inline-flex items-center gap-1.5 bg-canvas dark:bg-[#12233A] text-muted dark:text-[#8FA4BA] border border-blue-pale/40 dark:border-white/10 px-3.5 py-1.5 rounded-full text-[12px] font-medium select-none"
-        title="Tingkat keparahan belum tersedia dari backend (BACKEND GAP)"
+        className="inline-flex items-center gap-1.5 bg-slate-100 dark:bg-[#12233A] text-slate-600 dark:text-slate-300 border border-slate-300/80 dark:border-white/10 px-3.5 py-1.5 rounded-full text-[12px] font-bold select-none"
+        title="Tingkat keparahan belum dinilai"
       >
-        <span>Keparahan: —</span>
+        <span className="w-2 h-2 rounded-full bg-slate-400" aria-hidden="true" />
+        <span>Keparahan: Belum Dinilai</span>
       </span>
     );
   }
@@ -129,6 +130,13 @@ function SeverityPill({
       border: "border-severity-ringan/30",
       dot: "bg-severity-ringan",
       label: "Ringan",
+    },
+    belum_dinilai: {
+      bg: "bg-slate-100 dark:bg-[#12233A]",
+      text: "text-slate-600 dark:text-slate-300",
+      border: "border-slate-300/80 dark:border-white/10",
+      dot: "bg-slate-400",
+      label: "Belum Dinilai",
     },
   };
 

@@ -33,7 +33,9 @@ export function AdminPemdesMapPage(): React.JSX.Element {
   const [sortBy, setSortBy] = useState<MapSortFilter>("default");
 
   // React Query hook for verified GET /api/admin/map/laporan
-  const { data: mapData, isLoading, error, refetch } = useAdminMapReports();
+  const { data: mapData, isLoading, error, refetch } = useAdminMapReports({
+    severity: severity !== "all" ? severity : undefined,
+  });
 
   // Client-side filtering and sorting on verified backend coordinates
   const displayedReports = useMemo(() => {

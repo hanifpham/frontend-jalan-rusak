@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useSettings } from "@/hooks/useSettings";
 import { useAdminLaporan } from "@/features/admin-pemdes/api/useAdminPemdesData";
+import { getDateRangeFromFilter } from "@/lib/date";
 import { ReportPageHeader } from "@/components/reports/ReportPageHeader";
 import { ReportScopeChips } from "@/components/reports/ReportScopeChips";
 import {
@@ -39,6 +40,12 @@ export function AdminPUReportsPage(): React.JSX.Element {
     return () => clearTimeout(timer);
   }, [search]);
 
+  // Derive date range for backend query
+  const { start_date, end_date } = useMemo(
+    () => getDateRangeFromFilter(dateFilter),
+    [dateFilter],
+  );
+
   // Query live backend endpoint with true server-side pagination & filtering:
   // PU-5.1: Admin PU views reports from all road authorities, or filtered by jenis_jalan if chosen
   const {
@@ -50,88 +57,20 @@ export function AdminPUReportsPage(): React.JSX.Element {
     page,
     limit: pageSize,
     status: status !== "all" ? status : undefined,
+    severity: severity !== "all" ? severity : undefined,
     search: debouncedSearch.trim() || undefined,
     jenis_jalan: authority !== "all" ? authority : undefined,
+    start_date,
+    end_date,
+    sort_by: sortBy === "oldest" ? "oldest" : "newest",
   });
 
-  // Client-side handling for authority filtering
-  const rawReports = useMemo(() => {
-    let list = laporanData?.reports || [];
-    if (authority !== "all") {
-      list = list.filter(
-        (r) =>
-          (r.roadAuthority || "").toLowerCase() === authority.toLowerCase(),
-      );
-    }
-    return list;
-  }, [laporanData?.reports, authority]);
-
-  // Client-side handling for attributes not in backend SQL query (severity, date range, client sort reversal)
-  const displayedReports = useMemo(() => {
-    let list = [...rawReports];
-
-    // Client-side severity filtering (backend does not have a severity column in DB)
-    if (severity !== "all") {
-      list = list.filter(
-        (r) =>
-          (r.severity || "sedang").toLowerCase() === severity.toLowerCase(),
-      );
-    }
-
-    // Client-side date filtering if specified
-    if (dateFilter !== "all") {
-      const now = new Date();
-      list = list.filter((r) => {
-        if (!r.createdAt) return true;
-        const itemDate = new Date(r.createdAt);
-        if (isNaN(itemDate.getTime())) return true;
-
-        if (dateFilter === "today") {
-          return (
-            itemDate.getDate() === now.getDate() &&
-            itemDate.getMonth() === now.getMonth() &&
-            itemDate.getFullYear() === now.getFullYear()
-          );
-        }
-
-        if (dateFilter === "this_week") {
-          const sevenDaysAgo = new Date();
-          sevenDaysAgo.setDate(now.getDate() - 7);
-          sevenDaysAgo.setHours(0, 0, 0, 0);
-          return itemDate >= sevenDaysAgo && itemDate <= now;
-        }
-
-        if (dateFilter === "this_month") {
-          const thirtyDaysAgo = new Date();
-          thirtyDaysAgo.setDate(now.getDate() - 30);
-          thirtyDaysAgo.setHours(0, 0, 0, 0);
-
-          const isCurrentCalendarMonth =
-            itemDate.getMonth() === now.getMonth() &&
-            itemDate.getFullYear() === now.getFullYear();
-
-          const isWithinLast30Days =
-            itemDate >= thirtyDaysAgo && itemDate <= now;
-
-          return isCurrentCalendarMonth || isWithinLast30Days;
-        }
-
-        return true;
-      });
-    }
-
-    // Sort: Backend already returns created_at DESC (newest). If oldest is requested, invert order.
-    if (sortBy === "oldest") {
-      list.reverse();
-    }
-
-    return list;
-  }, [rawReports, severity, dateFilter, sortBy]);
+  const displayedReports = laporanData?.reports || [];
+  const totalReports = laporanData?.total ?? 0;
 
   // Handlers with page reset
   const handleSearchChange = (val: string) => {
     setSearch(val);
-    setPage(1);
   };
 
   const handleStatusChange = (val: StatusFilterValue) => {
@@ -170,14 +109,13 @@ export function AdminPUReportsPage(): React.JSX.Element {
     setPage(1);
   };
 
-  const totalReports = laporanData?.total ?? 0;
   const isFiltered =
     (status !== "all" ||
       authority !== "all" ||
-      debouncedSearch.trim() !== "" ||
       severity !== "all" ||
+      debouncedSearch.trim() !== "" ||
       dateFilter !== "all") &&
-    (totalReports === 0 || displayedReports.length === 0);
+    totalReports === 0;
 
   const scopeLabelDisplay = useMemo(() => {
     if (authority === "all") return "Semua Kewenangan";

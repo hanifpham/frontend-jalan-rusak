@@ -34,6 +34,7 @@ export function AdminPUMapPage(): React.JSX.Element {
   // React Query hook for verified GET /api/admin/map/laporan
   const { data: mapData, isLoading, error, refetch } = useAdminMapReports({
     jenis_jalan: authority !== 'all' ? authority : undefined,
+    severity: severity !== 'all' ? severity : undefined,
   });
 
   // PU-5.1: Include reports from all road authorities; filter by authority if chosen

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Camera, ZoomIn, X, Image as ImageIcon } from "lucide-react";
+import { Camera, ZoomIn, X, Image as ImageIcon, Loader2 } from "lucide-react";
 import { type Detection } from "@/types/domain";
 
 export interface ReportImageCardProps {
@@ -15,6 +15,7 @@ export function ReportImageCard({
 }: ReportImageCardProps): React.JSX.Element {
   const [isLightboxOpen, setIsLightboxOpen] = useState(false);
   const [imageError, setImageError] = useState(false);
+  const [imageLoading, setImageLoading] = useState(true);
 
   // Close lightbox on Escape key
   useEffect(() => {
@@ -69,11 +70,23 @@ export function ReportImageCard({
         <div className="relative w-full rounded-2xl overflow-hidden border border-blue-pale/30 bg-slate-900 group min-h-80 sm:min-h-90 flex items-center justify-center">
           {imageUrl && !imageError ? (
             <>
+              {imageLoading && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-900/80 z-10 gap-2 text-slate-300">
+                  <Loader2 className="w-8 h-8 animate-spin text-blue-pale" />
+                  <span className="text-xs font-medium">Memuat foto kerusakan...</span>
+                </div>
+              )}
               <img
                 src={imageUrl}
                 alt={`Foto kerusakan: ${title}`}
-                onError={() => setImageError(true)}
-                className="w-full h-90 object-cover"
+                onLoad={() => setImageLoading(false)}
+                onError={() => {
+                  setImageLoading(false);
+                  setImageError(true);
+                }}
+                className={`w-full h-90 object-cover transition-opacity duration-300 ${
+                  imageLoading ? "opacity-0" : "opacity-100"
+                }`}
                 loading="lazy"
               />
 

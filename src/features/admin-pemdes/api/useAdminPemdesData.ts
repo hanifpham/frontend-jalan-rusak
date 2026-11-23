@@ -9,6 +9,14 @@ import {
   type BackendMapReportItem,
 } from '@/types/domain';
 
+export interface BackendTrendItem {
+  name: string;
+  count: number;
+  month?: number;
+  year?: number;
+  is_current: boolean;
+}
+
 export interface BackendDashboardStatsResponse {
   status: string;
   message: string;
@@ -18,6 +26,8 @@ export interface BackendDashboardStatsResponse {
     total_proses: number;
     total_selesai: number;
     total_ditolak: number;
+    tren_bulanan?: BackendTrendItem[];
+    tren_mingguan?: BackendTrendItem[];
   };
 }
 
@@ -105,6 +115,7 @@ export function normalizeBackendReport(item: BackendLaporanItem): Report {
     severity,
     roadName: item.wilayah?.nama ? `Desa ${item.wilayah.nama}` : undefined,
     handlingNote: item.catatan_admin,
+    assignedTo: item.ditugaskan_ke,
     repairEvidenceUrl: item.foto_bukti,
     reporterName: item.user?.name,
     reporterEmail: item.user?.email,
@@ -137,6 +148,7 @@ export function useAdminLaporan(options?: {
   page?: number;
   jenis_jalan?: string;
   severity?: string;
+  wilayah_id?: number | string;
   start_date?: string;
   end_date?: string;
   sort_by?: 'newest' | 'oldest';
@@ -151,6 +163,7 @@ export function useAdminLaporan(options?: {
       if (options?.page) params['page'] = options.page;
       if (options?.jenis_jalan) params['jenis_jalan'] = options.jenis_jalan;
       if (options?.severity && options.severity !== 'all') params['severity'] = options.severity;
+      if (options?.wilayah_id && options.wilayah_id !== 'all') params['wilayah_id'] = options.wilayah_id;
       if (options?.start_date) params['start_date'] = options.start_date;
       if (options?.end_date) params['end_date'] = options.end_date;
       if (options?.sort_by) params['sort_by'] = options.sort_by;
@@ -161,6 +174,31 @@ export function useAdminLaporan(options?: {
         total: response.total || 0,
       };
     },
+  });
+}
+
+export interface AdminWilayahItem {
+  id: number;
+  nama: string;
+  tipe?: string;
+}
+
+export interface AdminWilayahResponse {
+  status: string;
+  data: AdminWilayahItem[];
+}
+
+/**
+ * Hook to fetch active administrative regions from GET /api/admin/wilayah
+ */
+export function useAdminWilayah() {
+  return useQuery({
+    queryKey: ['admin', 'wilayah'],
+    queryFn: async () => {
+      const response = await apiClient.get<AdminWilayahResponse>('/admin/wilayah');
+      return response.data || [];
+    },
+    staleTime: 5 * 60 * 1000,
   });
 }
 
@@ -241,6 +279,9 @@ export function useUpdateReportStatus() {
       queryClient.invalidateQueries({
         queryKey: ['admin', 'laporan', 'detail', String(variables.id)],
       });
+      queryClient.invalidateQueries({
+        queryKey: ['admin', 'laporan', 'status-history', String(variables.id)],
+      });
     },
   });
 }
@@ -275,7 +316,50 @@ export function useUpdateReportSeverity() {
       queryClient.invalidateQueries({
         queryKey: ['admin', 'laporan', 'detail', String(variables.id)],
       });
+      queryClient.invalidateQueries({
+        queryKey: ['admin', 'laporan', 'status-history', String(variables.id)],
+      });
     },
+  });
+}
+
+export interface BackendStatusHistoryItem {
+  id: number;
+  laporan_id: number;
+  status_lama: string;
+  status_baru: string;
+  user_id?: number | null;
+  user?: {
+    id: number;
+    name: string;
+    email: string;
+    role: string;
+  } | null;
+  role: string;
+  catatan?: string;
+  created_at: string;
+}
+
+export interface BackendStatusHistoryResponse {
+  status: string;
+  message: string;
+  data: BackendStatusHistoryItem[];
+  total: number;
+}
+
+/**
+ * Hook to fetch official audit trail of report status transitions.
+ */
+export function useAdminReportStatusHistory(reportId?: number | string) {
+  return useQuery({
+    queryKey: ['admin', 'laporan', 'status-history', String(reportId)],
+    queryFn: async () => {
+      const response = await apiClient.get<BackendStatusHistoryResponse>(
+        `/admin/laporan/${reportId}/status-history`
+      );
+      return response.data || [];
+    },
+    enabled: Boolean(reportId),
   });
 }
 

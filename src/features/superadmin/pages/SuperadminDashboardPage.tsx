@@ -76,6 +76,8 @@ export function SuperadminDashboardPage(): React.JSX.Element {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-7">
           <ReportTrendCard
+            trendBulanan={statsData?.tren_bulanan}
+            trendMingguan={statsData?.tren_mingguan}
             reports={allReports}
             scopeLabel="Seluruh Wilayah Penugasan"
           />

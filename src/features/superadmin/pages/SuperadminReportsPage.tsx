@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useSettings } from "@/hooks/useSettings";
-import { useAdminLaporan } from "@/features/admin-pemdes/api/useAdminPemdesData";
+import { useAdminLaporan, useAdminWilayah } from "@/features/admin-pemdes/api/useAdminPemdesData";
 import { getDateRangeFromFilter } from "@/lib/date";
 import { ReportPageHeader } from "@/components/reports/ReportPageHeader";
 import { ReportScopeChips } from "@/components/reports/ReportScopeChips";
@@ -17,6 +17,7 @@ import { ReportPagination } from "@/components/reports/ReportPagination";
 
 export function SuperadminReportsPage(): React.JSX.Element {
   const { data: settings } = useSettings();
+  const { data: wilayahList } = useAdminWilayah();
 
   const [page, setPage] = useState(1);
   const pageSize = 10;
@@ -25,8 +26,11 @@ export function SuperadminReportsPage(): React.JSX.Element {
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [status, setStatus] = useState<StatusFilterValue>("all");
   const [authority, setAuthority] = useState<AuthorityFilterValue>("all");
+  const [wilayahId, setWilayahId] = useState<string>("all");
   const [severity, setSeverity] = useState<SeverityFilterValue>("all");
   const [dateFilter, setDateFilter] = useState<DateFilterValue>("all");
+  const [customStartDate, setCustomStartDate] = useState("");
+  const [customEndDate, setCustomEndDate] = useState("");
   const [sortBy, setSortBy] = useState<SortFilterValue>("newest");
 
   useEffect(() => {
@@ -39,8 +43,8 @@ export function SuperadminReportsPage(): React.JSX.Element {
 
   // Derive date range for backend query
   const { start_date, end_date } = useMemo(
-    () => getDateRangeFromFilter(dateFilter),
-    [dateFilter],
+    () => getDateRangeFromFilter(dateFilter, customStartDate, customEndDate),
+    [dateFilter, customStartDate, customEndDate],
   );
 
   // Query live backend endpoint with server-side filtering, sorting & pagination
@@ -56,6 +60,7 @@ export function SuperadminReportsPage(): React.JSX.Element {
     severity: severity !== "all" ? severity : undefined,
     search: debouncedSearch.trim() || undefined,
     jenis_jalan: authority !== "all" ? authority : undefined,
+    wilayah_id: wilayahId !== "all" ? wilayahId : undefined,
     start_date,
     end_date,
     sort_by: sortBy === "oldest" ? "oldest" : "newest",
@@ -75,6 +80,11 @@ export function SuperadminReportsPage(): React.JSX.Element {
 
   const handleAuthorityChange = (val: AuthorityFilterValue) => {
     setAuthority(val);
+    setPage(1);
+  };
+
+  const handleWilayahChange = (val: string) => {
+    setWilayahId(val);
     setPage(1);
   };
 
@@ -98,8 +108,11 @@ export function SuperadminReportsPage(): React.JSX.Element {
     setDebouncedSearch("");
     setStatus("all");
     setAuthority("all");
+    setWilayahId("all");
     setSeverity("all");
     setDateFilter("all");
+    setCustomStartDate("");
+    setCustomEndDate("");
     setSortBy("newest");
     setPage(1);
   };
@@ -107,6 +120,7 @@ export function SuperadminReportsPage(): React.JSX.Element {
   const isFiltered =
     (status !== "all" ||
       authority !== "all" ||
+      wilayahId !== "all" ||
       severity !== "all" ||
       debouncedSearch.trim() !== "" ||
       dateFilter !== "all") &&
@@ -116,6 +130,13 @@ export function SuperadminReportsPage(): React.JSX.Element {
     if (authority === "all") return "Semua Kewenangan";
     return `Jalan ${authority.charAt(0).toUpperCase() + authority.slice(1)}`;
   }, [authority]);
+
+  const activeLocationLabel = useMemo(() => {
+    if (wilayahId === "all") return "Seluruh Wilayah (Pusat)";
+    const found = (wilayahList || []).find((w) => String(w.id) === String(wilayahId));
+    if (!found) return `Wilayah #${wilayahId}`;
+    return found.nama.toLowerCase().startsWith("desa ") ? found.nama : `Desa ${found.nama}`;
+  }, [wilayahId, wilayahList]);
 
   return (
     <div className="flex flex-col gap-6 max-w-full">
@@ -127,7 +148,7 @@ export function SuperadminReportsPage(): React.JSX.Element {
 
       {/* 2. Scope Chips */}
       <ReportScopeChips
-        locationLabel="Seluruh Wilayah (Pusat)"
+        locationLabel={activeLocationLabel}
         scopeLabel={scopeLabelDisplay}
         totalReports={totalReports}
         isLoading={isLoading}
@@ -137,15 +158,28 @@ export function SuperadminReportsPage(): React.JSX.Element {
       <ReportFilters
         search={search}
         onSearchChange={handleSearchChange}
-        searchPlaceholder="Cari berdasarkan judul, deskripsi, atau pelapor..."
+        searchPlaceholder="Cari berdasarkan judul, deskripsi, jenis kerusakan, atau ID..."
         status={status}
         onStatusChange={handleStatusChange}
         authority={authority}
         onAuthorityChange={handleAuthorityChange}
+        wilayahId={wilayahId}
+        onWilayahChange={handleWilayahChange}
+        wilayahList={wilayahList}
         severity={severity}
         onSeverityChange={handleSeverityChange}
         dateFilter={dateFilter}
         onDateFilterChange={handleDateFilterChange}
+        customStartDate={customStartDate}
+        onCustomStartDateChange={(val) => {
+          setCustomStartDate(val);
+          setPage(1);
+        }}
+        customEndDate={customEndDate}
+        onCustomEndDateChange={(val) => {
+          setCustomEndDate(val);
+          setPage(1);
+        }}
         sortBy={sortBy}
         onSortByChange={handleSortByChange}
         onReset={handleResetFilters}

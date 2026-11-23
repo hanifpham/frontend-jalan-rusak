@@ -17,6 +17,7 @@ export interface ReportStatusUpdateCardProps {
   reportId: number;
   initialStatus: ReportStatus;
   initialHandlingNote?: string;
+  initialAssignedTo?: string;
   existingEvidenceUrl?: string;
 }
 
@@ -24,6 +25,7 @@ export function ReportStatusUpdateCard({
   reportId,
   initialStatus,
   initialHandlingNote = "",
+  initialAssignedTo = "",
   existingEvidenceUrl,
 }: ReportStatusUpdateCardProps): React.JSX.Element {
   const { role } = useAuth();
@@ -41,6 +43,7 @@ export function ReportStatusUpdateCard({
   const [selectedStatus, setSelectedStatus] =
     useState<ReportStatus>(initialStatus);
   const [catatanAdmin, setCatatanAdmin] = useState(initialHandlingNote);
+  const [ditugaskanKe, setDitugaskanKe] = useState(initialAssignedTo);
   const [evidenceFile, setEvidenceFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
@@ -54,7 +57,8 @@ export function ReportStatusUpdateCard({
   useEffect(() => {
     setSelectedStatus(initialStatus);
     setCatatanAdmin(initialHandlingNote || "");
-  }, [initialStatus, initialHandlingNote]);
+    setDitugaskanKe(initialAssignedTo || "");
+  }, [initialStatus, initialHandlingNote, initialAssignedTo]);
 
   // Track mount time of dropzone to prevent ghost clicks from unmounting overlays
   useEffect(() => {
@@ -195,6 +199,7 @@ export function ReportStatusUpdateCard({
         id: reportId,
         status: selectedStatus,
         catatanAdmin: catatanAdmin.trim(),
+        ditugaskanKe: ditugaskanKe.trim(),
         fotoBukti: evidenceFile,
       });
 
@@ -371,6 +376,33 @@ export function ReportStatusUpdateCard({
             />
             <span>Ditolak</span>
           </button>
+        </div>
+
+        {/* Pihak yang Ditugaskan (Pelaksana Penanganan) */}
+        <div className="flex flex-col gap-2">
+          <label
+            htmlFor="ditugaskan-ke"
+            className="text-[13px] font-bold text-navy-deepest flex items-center justify-between"
+          >
+            <span>Pihak yang Ditugaskan (Pelaksana)</span>
+            <span className="text-[11px] font-normal text-muted dark:text-[#8FA4BA]">
+              Maks. 150 karakter
+            </span>
+          </label>
+          <input
+            id="ditugaskan-ke"
+            type="text"
+            maxLength={150}
+            disabled={isCompletedLocked}
+            value={ditugaskanKe}
+            onChange={(e) => setDitugaskanKe(e.target.value)}
+            placeholder={
+              isPU
+                ? "Misal: UPTD Pengawasan Jalan Dinas PU Indramayu, Tim Bina Marga..."
+                : "Misal: Tim Pemeliharaan Desa, Kaur Pembangunan..."
+            }
+            className="w-full bg-white dark:bg-[#12233A] border border-blue-pale/50 dark:border-white/10 rounded-xl px-3 py-2.5 text-[13px] text-navy-deepest placeholder:text-muted/60 dark:placeholder:text-[#8FA4BA]/60 focus:outline-none focus:border-navy-primary focus:ring-1 focus:ring-navy-primary transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+          />
         </div>
 
         {/* Catatan Penanganan / Alasan Penolakan Textarea */}

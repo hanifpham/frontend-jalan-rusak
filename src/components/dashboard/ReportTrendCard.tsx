@@ -1,10 +1,13 @@
 import React, { useState } from "react";
 import { type Report } from "@/types/domain";
+import { type BackendTrendItem } from "@/features/admin-pemdes/api/useAdminPemdesData";
 
 export interface ReportTrendCardProps {
   reports?: Report[] | null;
   villageName?: string;
   scopeLabel?: string;
+  trendBulanan?: BackendTrendItem[];
+  trendMingguan?: BackendTrendItem[];
 }
 
 interface MonthStat {
@@ -19,36 +22,97 @@ export function ReportTrendCard({
   reports = null,
   villageName = "Sukamaju",
   scopeLabel,
+  trendBulanan,
+  trendMingguan,
 }: ReportTrendCardProps): React.JSX.Element {
   const [periodType, setPeriodType] = useState<"minggu" | "bulan">("bulan");
 
-  // Generate 6-month timeline (Jan - Jun or trailing 6 months)
-  const monthNames = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun"];
+  const monthNames = [
+    "Jan", "Feb", "Mar", "Apr", "Mei", "Jun",
+    "Jul", "Agu", "Sep", "Okt", "Nov", "Des"
+  ];
 
-  // Aggregate actual reports by month if available
-  const monthCounts = monthNames.map((_name, index) => {
-    if (!reports || reports.length === 0) {
-      return 0;
+  const now = new Date();
+  const currentMonth = now.getMonth();
+  const currentYear = now.getFullYear();
+
+  // Aggregate actual reports based on active period filter:
+  // 1. Prefer verified backend aggregation from GET /api/admin/dashboard (unlimited by pagination)
+  // 2. Fall back to client-side trailing window from reports array
+  let buckets: { name: string; count: number; isCurrent: boolean }[] = [];
+
+  if (periodType === "bulan") {
+    if (trendBulanan && trendBulanan.length === 6) {
+      buckets = trendBulanan.map((item) => ({
+        name: item.name,
+        count: item.count,
+        isCurrent: item.is_current,
+      }));
+    } else {
+      buckets = Array.from({ length: 6 }, (_, i) => {
+        // Trailing 6 months ending in the current month
+        const targetDate = new Date(currentYear, currentMonth - (5 - i), 1);
+        const targetMonth = targetDate.getMonth();
+        const targetYear = targetDate.getFullYear();
+        const count = reports
+          ? reports.filter((r) => {
+              if (!r.createdAt) return false;
+              const date = new Date(r.createdAt);
+              return date.getMonth() === targetMonth && date.getFullYear() === targetYear;
+            }).length
+          : 0;
+
+        return {
+          name: monthNames[targetMonth] ?? "",
+          count,
+          isCurrent: i === 5,
+        };
+      });
     }
-    return reports.filter((r) => {
-      const date = new Date(r.createdAt);
-      return date.getMonth() === index;
-    }).length;
-  });
+  } else {
+    // periodType === "minggu"
+    if (trendMingguan && trendMingguan.length === 6) {
+      buckets = trendMingguan.map((item) => ({
+        name: item.name,
+        count: item.count,
+        isCurrent: item.is_current,
+      }));
+    } else {
+      // Trailing 6 weekly buckets ending in the current week
+      const ONE_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+      const nowTime = now.getTime();
+      buckets = Array.from({ length: 6 }, (_, i) => {
+        const minTime = nowTime - (6 - i) * ONE_WEEK_MS;
+        const maxTime = nowTime - (5 - i) * ONE_WEEK_MS;
+        const count = reports
+          ? reports.filter((r) => {
+              if (!r.createdAt) return false;
+              const time = new Date(r.createdAt).getTime();
+              return time >= minTime && time < maxTime;
+            }).length
+          : 0;
 
-  const maxCount = Math.max(...monthCounts, 1);
-  const maxIdx = monthCounts.indexOf(Math.max(...monthCounts));
+        return {
+          name: i === 5 ? "Mg Ini" : `Mg -${5 - i}`,
+          count,
+          isCurrent: i === 5,
+        };
+      });
+    }
+  }
 
-  const monthStats: MonthStat[] = monthNames.map((name, index) => {
-    const count = monthCounts[index] ?? 0;
-    // Map 0 to a clean minimal baseline height (16px) or proportional height up to 130px
-    const heightPx = count > 0 ? Math.round((count / maxCount) * 110) + 20 : 16;
+  const counts = buckets.map((b) => b.count);
+  const maxCount = Math.max(...counts, 1);
+  const maxIdx = counts.indexOf(Math.max(...counts));
+
+  const monthStats: MonthStat[] = buckets.map((item, index) => {
+    const heightPx = item.count > 0 ? Math.round((item.count / maxCount) * 110) + 20 : 16;
     return {
-      name,
-      count,
+      name: item.name,
+      count: item.count,
       heightPx,
-      isPeak: count > 0 && index === maxIdx,
-      isCurrent: index === 5,
+      isPeak: item.count > 0 && index === maxIdx,
+      isCurrent: item.isCurrent,
     };
   });
 

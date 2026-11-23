@@ -86,14 +86,25 @@ export function formatDateToYMD(d: Date): string {
 }
 
 /**
- * Maps DateFilterValue ('all' | 'today' | 'this_week' | 'this_month')
+ * Maps DateFilterValue ('all' | 'today' | 'this_week' | 'this_month' | 'custom')
  * to backend-compatible start_date and end_date strings (YYYY-MM-DD).
  */
-export function getDateRangeFromFilter(dateFilter: 'all' | 'today' | 'this_week' | 'this_month'): {
+export function getDateRangeFromFilter(
+  dateFilter: 'all' | 'today' | 'this_week' | 'this_month' | 'custom',
+  customStart?: string,
+  customEnd?: string,
+): {
   start_date?: string;
   end_date?: string;
 } {
   if (dateFilter === 'all') return {};
+
+  if (dateFilter === 'custom') {
+    return {
+      start_date: customStart?.trim() || undefined,
+      end_date: customEnd?.trim() || undefined,
+    };
+  }
 
   const now = new Date();
   const endDate = formatDateToYMD(now);

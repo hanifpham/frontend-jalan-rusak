@@ -35,7 +35,7 @@ export function ReportLocationCard({
     ? villageName.toLowerCase().startsWith("kabupaten") || villageName.toLowerCase().startsWith("desa")
       ? villageName
       : `Desa ${villageName.replace(/^Desa\s+/i, "")}`
-    : "Desa Sukamaju";
+    : "—";
   const managingEntity = (roadAuthority || "").toLowerCase().includes("kabupaten")
     ? "Dinas PU"
     : "Pemdes";

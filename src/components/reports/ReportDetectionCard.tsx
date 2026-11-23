@@ -37,10 +37,10 @@ export function ReportDetectionCard({
           title={
             modelVersion
               ? `Model: ${modelVersion}`
-              : "Model Target YOLOv11 (Backend Gap)"
+              : "Belum ada informasi model AI pada laporan ini"
           }
         >
-          {modelVersion || "YOLOv11 (Target)"}
+          {modelVersion || "Belum Ada Metadata"}
         </span>
       </div>
 
@@ -117,7 +117,7 @@ export function ReportDetectionCard({
                 Model Deteksi
               </span>
               <span className="text-[14px] font-bold text-navy-deepest dark:text-white truncate">
-                {modelVersion || "YOLOv11"}
+                {modelVersion || "—"}
               </span>
             </div>
           </div>
@@ -147,13 +147,11 @@ export function ReportDetectionCard({
             </div>
             <div className="space-y-1.5 flex-1 min-w-0">
               <h4 className="text-[13px] font-bold text-navy-deepest">
-                Data Deteksi AI Belum Tersedia dari Backend
+                Metadata Deteksi AI Belum Tercatat
               </h4>
               <p className="text-[12px] text-muted dark:text-[#AFC0D4] leading-relaxed">
-                Backend saat ini belum memiliki tabel/entitas deteksi objek AI
-                (bounding box koordinat, confidence level, dan skor keparahan
-                per-objek). ROADIS tidak menampilkan data AI tiruan demi
-                integritas data operasional.
+                Laporan ini belum memiliki rekaman inferensi AI (nama model atau tingkat confidence).
+                ROADIS tidak menampilkan data AI tiruan demi menjaga integritas data operasional.
               </p>
             </div>
           </div>

@@ -37,6 +37,8 @@ export function AdminPemdesReportsPage(): React.JSX.Element {
   const [status, setStatus] = useState<StatusFilterValue>("all");
   const [severity, setSeverity] = useState<SeverityFilterValue>("all");
   const [dateFilter, setDateFilter] = useState<DateFilterValue>("all");
+  const [customStartDate, setCustomStartDate] = useState("");
+  const [customEndDate, setCustomEndDate] = useState("");
   const [sortBy, setSortBy] = useState<SortFilterValue>("newest");
 
   // Debounce search query by 300ms before sending to backend API
@@ -50,8 +52,8 @@ export function AdminPemdesReportsPage(): React.JSX.Element {
 
   // Derive date range for backend query
   const { start_date, end_date } = useMemo(
-    () => getDateRangeFromFilter(dateFilter),
-    [dateFilter],
+    () => getDateRangeFromFilter(dateFilter, customStartDate, customEndDate),
+    [dateFilter, customStartDate, customEndDate],
   );
 
   // Query live backend endpoint with true server-side filtering, sorting & pagination
@@ -105,6 +107,8 @@ export function AdminPemdesReportsPage(): React.JSX.Element {
     setStatus("all");
     setSeverity("all");
     setDateFilter("all");
+    setCustomStartDate("");
+    setCustomEndDate("");
     setSortBy("newest");
     setPage(1);
   };
@@ -138,6 +142,16 @@ export function AdminPemdesReportsPage(): React.JSX.Element {
         onSeverityChange={handleSeverityChange}
         dateFilter={dateFilter}
         onDateFilterChange={handleDateFilterChange}
+        customStartDate={customStartDate}
+        onCustomStartDateChange={(val) => {
+          setCustomStartDate(val);
+          setPage(1);
+        }}
+        customEndDate={customEndDate}
+        onCustomEndDateChange={(val) => {
+          setCustomEndDate(val);
+          setPage(1);
+        }}
         sortBy={sortBy}
         onSortByChange={handleSortByChange}
         onReset={handleResetFilters}

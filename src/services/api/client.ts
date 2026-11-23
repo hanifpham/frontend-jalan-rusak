@@ -4,6 +4,7 @@ export interface RequestOptions extends Omit<RequestInit, 'body'> {
   params?: Record<string, string | number | boolean | undefined | null>;
   token?: string | null;
   body?: unknown;
+  responseType?: 'json' | 'text' | 'blob';
 }
 
 let activeAuthToken: string | null = null;
@@ -93,7 +94,19 @@ export async function request<T>(
   let parsedData: unknown = null;
   const contentType = response.headers.get('content-type') || '';
 
-  if (contentType.includes('application/json')) {
+  if (!response.ok && contentType.includes('application/json')) {
+    try {
+      parsedData = await response.json();
+    } catch {
+      parsedData = null;
+    }
+  } else if (options.responseType === 'blob') {
+    try {
+      parsedData = await response.blob();
+    } catch {
+      parsedData = null;
+    }
+  } else if (contentType.includes('application/json')) {
     try {
       parsedData = await response.json();
     } catch {

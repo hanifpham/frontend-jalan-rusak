@@ -56,19 +56,30 @@ export function MapView({
   const mapInstanceRef = useRef<L.Map | null>(null);
   const tileLayerRef = useRef<L.TileLayer | null>(null);
   const markersLayerRef = useRef<L.LayerGroup | null>(null);
+  const hasFittedBoundsRef = useRef(false);
 
   // 1. Initialize Leaflet Map
   useEffect(() => {
     if (!mapContainerRef.current) return;
     if (mapInstanceRef.current) return;
 
-    const firstReport = reports[0];
-    const initialCenter: [number, number] =
-      firstReport &&
-      typeof firstReport.latitude === "number" &&
-      typeof firstReport.longitude === "number"
-        ? [firstReport.latitude, firstReport.longitude]
-        : defaultCenter;
+    const firstValidReport = reports.find(
+      (r) =>
+        typeof r.latitude === "number" &&
+        typeof r.longitude === "number" &&
+        !isNaN(r.latitude) &&
+        !isNaN(r.longitude) &&
+        isFinite(r.latitude) &&
+        isFinite(r.longitude) &&
+        r.latitude >= -90 &&
+        r.latitude <= 90 &&
+        r.longitude >= -180 &&
+        r.longitude <= 180 &&
+        !(r.latitude === 0 && r.longitude === 0),
+    );
+    const initialCenter: [number, number] = firstValidReport
+      ? [firstValidReport.latitude, firstValidReport.longitude]
+      : defaultCenter;
 
     const map = L.map(mapContainerRef.current, {
       center: initialCenter,
@@ -157,6 +168,12 @@ export function MapView({
         typeof report.longitude !== "number" ||
         isNaN(report.latitude) ||
         isNaN(report.longitude) ||
+        !isFinite(report.latitude) ||
+        !isFinite(report.longitude) ||
+        report.latitude < -90 ||
+        report.latitude > 90 ||
+        report.longitude < -180 ||
+        report.longitude > 180 ||
         (report.latitude === 0 && report.longitude === 0)
       ) {
         return;
@@ -275,38 +292,66 @@ export function MapView({
 
       const escapedTitle = escapeHtml(report.judul);
       const escapedTipe = escapeHtml(report.tipeKerusakan);
-      const fallbackImg =
-        "https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?w=800";
-      const actualImg = report.imageUrl || fallbackImg;
+      const hasImage = Boolean(report.imageUrl && report.imageUrl.trim() !== "");
+      const wilayahLabel = report.villageName || report.wilayahNama
+        ? escapeHtml(report.villageName || report.wilayahNama!)
+        : (report.wilayahId ? `Wilayah #${report.wilayahId}` : "");
+
+      const imageHtml = hasImage
+        ? `<div class="relative w-full h-32 rounded-xl overflow-hidden border border-blue-pale/40 dark:border-white/10 bg-gray-100 dark:bg-black/30 shrink-0">
+             <img src="${escapeHtml(report.imageUrl!)}" alt="${escapedTitle}" class="w-full h-full object-cover" onerror="this.parentElement.innerHTML='<div class=\\'w-full h-32 flex flex-col items-center justify-center gap-1.5 text-slate-400 dark:text-[#8FA4BA] bg-slate-50 dark:bg-[#07111F]\\'><svg xmlns=\\'http://www.w3.org/2000/svg\\' class=\\'w-8 h-8 opacity-40\\' viewBox=\\'0 0 24 24\\' fill=\\'none\\' stroke=\\'currentColor\\' stroke-width=\\'1.5\\'><rect width=\\'18\\' height=\\'18\\' x=\\'3\\' y=\\'3\\' rx=\\'2\\' ry=\\'2\\'/><circle cx=\\'9\\' cy=\\'9\\' r=\\'2\\'/><path d=\\'m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21\\'/></svg><span class=\\'text-[11px] font-medium\\'>Foto tidak dapat dimuat</span></div>';" />
+             <div class="absolute top-2 left-2 flex items-center gap-1.5">
+               <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border backdrop-blur-md shadow-xs bg-white/90 dark:bg-[#0D1A2D]/90 ${authorityBg}">
+                 ${authorityBadgeText}
+               </span>
+             </div>
+             <div class="absolute top-2 right-2 flex items-center gap-1.5">
+               <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border backdrop-blur-md shadow-xs bg-white/90 dark:bg-[#0D1A2D]/90 ${severityBadgeBg}">
+                 Keparahan: ${severityLabel}
+               </span>
+             </div>
+           </div>`
+        : `<div class="relative w-full h-24 rounded-xl border border-dashed border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#07111F] flex flex-col items-center justify-center gap-1 text-slate-400 dark:text-[#8FA4BA] shrink-0">
+             <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 opacity-40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+             <span class="text-[10.5px] font-medium">Tidak ada foto laporan</span>
+             <div class="absolute top-2 left-2 flex items-center gap-1.5">
+               <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[9.5px] font-bold border backdrop-blur-md shadow-xs bg-white/90 dark:bg-[#0D1A2D]/90 ${authorityBg}">
+                 ${authorityBadgeText}
+               </span>
+             </div>
+             <div class="absolute top-2 right-2 flex items-center gap-1.5">
+               <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[9.5px] font-bold border backdrop-blur-md shadow-xs bg-white/90 dark:bg-[#0D1A2D]/90 ${severityBadgeBg}">
+                 Keparahan: ${severityLabel}
+               </span>
+             </div>
+           </div>`;
 
       popupContainer.innerHTML = `
-        <div class="relative w-full h-32 rounded-xl overflow-hidden border border-blue-pale/40 dark:border-white/10 bg-gray-100 dark:bg-black/30 shrink-0">
-          <img src="${escapeHtml(actualImg)}" alt="${escapedTitle}" class="w-full h-full object-cover" onerror="this.src='${fallbackImg}'; this.onerror=null;" />
-          <div class="absolute top-2 left-2 flex items-center gap-1.5">
-            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border backdrop-blur-md shadow-xs bg-white/90 dark:bg-[#0D1A2D]/90 ${authorityBg}">
-              ${authorityBadgeText}
-            </span>
-          </div>
-          <div class="absolute top-2 right-2 flex items-center gap-1.5">
-            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border backdrop-blur-md shadow-xs bg-white/90 dark:bg-[#0D1A2D]/90 ${severityBadgeBg}">
-              Keparahan: ${severityLabel}
-            </span>
-          </div>
-        </div>
+        ${imageHtml}
         <div class="flex flex-col gap-2">
-          <div class="font-bold text-navy-deepest dark:text-white text-[13px] leading-snug line-clamp-2" title="${escapedTitle}">
-            ${escapedTitle}
-          </div>
-          <div class="flex items-center justify-between text-[11px] gap-2">
-            <span class="text-muted dark:text-[#8FA4BA] font-medium truncate">
-              Jenis: <b class="text-navy-deepest dark:text-white">${escapedTipe}</b>
+          <div class="flex items-center justify-between text-[11px]">
+            <span class="font-mono font-bold text-navy-primary dark:text-[#5483B3] bg-blue-50 dark:bg-white/5 px-2 py-0.5 rounded-md">
+              Laporan #${report.id}
             </span>
-            <span class="inline-flex items-center gap-1.5 font-bold shrink-0" style="color: ${statusColor}">
+            <span class="inline-flex items-center gap-1.5 font-bold shrink-0 text-[11px]" style="color: ${statusColor}">
               <span class="w-2 h-2 rounded-full" style="background-color: ${statusColor}"></span>
               ${statusLabel}
             </span>
           </div>
-          <div class="flex items-center justify-between text-[11px] pt-1.5 border-t border-gray-100 dark:border-white/10 text-muted dark:text-[#8FA4BA]">
+          <div class="font-bold text-navy-deepest dark:text-white text-[13px] leading-snug line-clamp-2" title="${escapedTitle}">
+            ${escapedTitle}
+          </div>
+          <div class="flex items-center justify-between text-[11px] gap-2 pt-1 border-t border-gray-100 dark:border-white/10">
+            <span class="text-muted dark:text-[#8FA4BA] font-medium truncate">
+              Jenis: <b class="text-navy-deepest dark:text-white">${escapedTipe}</b>
+            </span>
+            ${wilayahLabel ? `
+              <span class="text-muted dark:text-[#8FA4BA] font-medium truncate text-right">
+                Wilayah: <b class="text-navy-deepest dark:text-white">${wilayahLabel}</b>
+              </span>
+            ` : ""}
+          </div>
+          <div class="flex items-center justify-between text-[11px] pt-1 border-t border-gray-100 dark:border-white/10 text-muted dark:text-[#8FA4BA]">
             <span class="inline-flex items-center gap-1 truncate font-medium text-navy-deepest dark:text-[#AFC0D4]">
               <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 text-navy-primary dark:text-[#5483B3] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
               <span class="font-mono text-[10.5px]">${escapedCoords}</span>
@@ -346,13 +391,16 @@ export function MapView({
       marker.addTo(markersLayer);
     });
 
-    // Auto-fit bounds if we have coordinates
-    const singlePoint = latLngs[0];
-    if (latLngs.length === 1 && singlePoint) {
-      map.setView(singlePoint, defaultZoom);
-    } else if (latLngs.length > 1) {
-      const bounds = L.latLngBounds(latLngs);
-      map.fitBounds(bounds, { padding: [50, 50], maxZoom: 16 });
+    // Auto-fit bounds on initial load only to prevent jarring camera movements when filter changes
+    if (!hasFittedBoundsRef.current && latLngs.length > 0) {
+      const singlePoint = latLngs[0];
+      if (latLngs.length === 1 && singlePoint) {
+        map.setView(singlePoint, defaultZoom);
+      } else if (latLngs.length > 1) {
+        const bounds = L.latLngBounds(latLngs);
+        map.fitBounds(bounds, { padding: [50, 50], maxZoom: 16 });
+      }
+      hasFittedBoundsRef.current = true;
     }
   }, [reports, defaultZoom, navigate, showLabels, detailPathPrefix]);
 

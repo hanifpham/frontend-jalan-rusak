@@ -14,15 +14,15 @@ export const PROFILE_QUERY_KEY = 'user_profile';
  * Hook to fetch current user's profile from GET /api/profile
  */
 export function useProfile() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
 
   return useQuery<UserProfile, Error>({
-    queryKey: [PROFILE_QUERY_KEY],
-    queryFn: async () => {
-      const response = await apiClient.get<BackendProfileResponse>('/profile');
+    queryKey: [PROFILE_QUERY_KEY, { userId: user?.id }],
+    queryFn: async ({ signal }) => {
+      const response = await apiClient.get<BackendProfileResponse>('/profile', { signal });
       return response.data;
     },
-    enabled: isAuthenticated,
+    enabled: isAuthenticated && Boolean(user?.id),
     staleTime: 1000 * 60 * 5,
   });
 }
@@ -32,7 +32,7 @@ export function useProfile() {
  */
 export function useUpdateProfile() {
   const queryClient = useQueryClient();
-  const { updateUser } = useAuth();
+  const { updateUser, user } = useAuth();
 
   return useMutation({
     mutationFn: async (payload: UpdateProfilePayload) => {
@@ -40,7 +40,8 @@ export function useUpdateProfile() {
       return response.data;
     },
     onSuccess: (data) => {
-      queryClient.setQueryData([PROFILE_QUERY_KEY], data);
+      queryClient.setQueryData([PROFILE_QUERY_KEY, { userId: user?.id }], data);
+      queryClient.invalidateQueries({ queryKey: [PROFILE_QUERY_KEY] });
       updateUser({
         nama: data.name,
         phone: data.phone,

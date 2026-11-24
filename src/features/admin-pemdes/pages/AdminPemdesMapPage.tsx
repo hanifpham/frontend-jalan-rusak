@@ -34,6 +34,7 @@ export function AdminPemdesMapPage(): React.JSX.Element {
 
   // React Query hook for verified GET /api/admin/map/laporan
   const { data: mapData, isLoading, error, refetch } = useAdminMapReports({
+    status: status !== "all" ? status : undefined,
     severity: severity !== "all" ? severity : undefined,
   });
 
@@ -97,6 +98,24 @@ export function AdminPemdesMapPage(): React.JSX.Element {
     return list;
   }, [mapData?.reports, search, status, severity, dateFilter, sortBy]);
 
+  // Coordinate validation: ensure only valid, non-zero coordinates are rendered
+  const validReports = useMemo(() => {
+    return displayedReports.filter(
+      (r) =>
+        typeof r.latitude === "number" &&
+        typeof r.longitude === "number" &&
+        !isNaN(r.latitude) &&
+        !isNaN(r.longitude) &&
+        isFinite(r.latitude) &&
+        isFinite(r.longitude) &&
+        r.latitude >= -90 &&
+        r.latitude <= 90 &&
+        r.longitude >= -180 &&
+        r.longitude <= 180 &&
+        !(r.latitude === 0 && r.longitude === 0),
+    );
+  }, [displayedReports]);
+
   const handleResetFilters = () => {
     setSearch("");
     setStatus("all");
@@ -136,7 +155,7 @@ export function AdminPemdesMapPage(): React.JSX.Element {
 
       {/* 4. Main Map Card with Real GIS Coordinates */}
       <MapView
-        reports={displayedReports}
+        reports={validReports}
         isLoading={isLoading}
         error={error instanceof Error ? error.message : null}
         onRetry={refetch}

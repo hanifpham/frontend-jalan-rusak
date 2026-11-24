@@ -165,9 +165,11 @@ export function AdminPemdesReportsPage(): React.JSX.Element {
           error={error instanceof Error ? error.message : null}
           onRetry={refetch}
           villageName={villageName}
+          scopeLabel={`Jalan Desa ${villageName}`}
           density={settings?.preferences?.report_display_preference}
           isFiltered={isFiltered}
           onResetFilters={handleResetFilters}
+          showAuthorityColumn={true}
         />
 
         {/* Table Footer with Summary & Server-side Pagination */}

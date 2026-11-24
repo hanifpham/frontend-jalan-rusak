@@ -3,14 +3,34 @@ import { cn } from '@/lib/utils';
 import { type ReportStatus, type Severity } from '@/types/domain';
 
 export type StatusType = ReportStatus | 'menunggu' | 'proses' | 'selesai' | 'ditolak';
-export type SeverityType = Severity | 'ringan' | 'sedang' | 'berat';
+export type SeverityType = Severity | 'ringan' | 'sedang' | 'berat' | 'belum_dinilai';
+export type OperationalPriority =
+  | 'tinggi'
+  | 'perlu_penilaian'
+  | 'sedang'
+  | 'rendah'
+  | 'tidak_aktif';
+
+export interface PriorityInfo {
+  key: OperationalPriority;
+  label: string;
+  tooltip: string;
+  bg: string;
+  text: string;
+  dot: string;
+}
 
 export interface StatusBadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
   status: StatusType;
 }
 
 export interface SeverityBadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
-  severity: SeverityType;
+  severity?: SeverityType | string | null;
+}
+
+export interface PriorityBadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
+  severity?: SeverityType | string | null;
+  status?: StatusType | string | null;
 }
 
 export interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
@@ -98,8 +118,8 @@ export function StatusBadge({ status, className, ...props }: StatusBadgeProps) {
 }
 
 export function SeverityBadge({ severity, className, ...props }: SeverityBadgeProps) {
-  const normalizedKey = severity.toLowerCase() as Severity;
-  const config = severityConfig[normalizedKey] || severityConfig.sedang;
+  const normalizedKey = (severity?.toLowerCase() || 'belum_dinilai') as Severity;
+  const config = severityConfig[normalizedKey] || severityConfig.belum_dinilai;
 
   return (
     <span
@@ -113,6 +133,104 @@ export function SeverityBadge({ severity, className, ...props }: SeverityBadgePr
     >
       <span className={cn('w-1.5 h-1.5 rounded-full', config.dot)} aria-hidden="true" />
       {config.label}
+    </span>
+  );
+}
+
+/**
+ * Shared logic to derive operational priority from official severity and status.
+ * Contract:
+ * - berat + menunggu/proses => Tinggi (Merah)
+ * - belum_dinilai + menunggu/proses => Perlu Penilaian (Biru)
+ * - sedang + menunggu/proses => Sedang (Kuning/Oranye)
+ * - ringan + menunggu/proses => Rendah (Hijau)
+ * - All severity + selesai/ditolak => Tidak Aktif (Abu-abu)
+ */
+export function getOperationalPriority(
+  severity?: SeverityType | string | null,
+  status?: StatusType | string | null
+): PriorityInfo {
+  const normStatus = (status || '').toLowerCase().trim();
+  const normSev = (severity || 'belum_dinilai').toLowerCase().trim();
+
+  // Closed reports => Tidak Aktif
+  if (normStatus === 'selesai' || normStatus === 'ditolak') {
+    return {
+      key: 'tidak_aktif',
+      label: 'Tidak Aktif',
+      tooltip: `Laporan berstatus ${normStatus === 'selesai' ? 'Selesai' : 'Ditolak'} tidak memerlukan penanganan aktif`,
+      bg: 'bg-slate-100 dark:bg-white/10',
+      text: 'text-slate-600 dark:text-slate-400',
+      dot: 'bg-slate-400',
+    };
+  }
+
+  // Active reports (menunggu / proses / default non-closed)
+  if (normSev === 'berat') {
+    return {
+      key: 'tinggi',
+      label: 'Tinggi',
+      tooltip: 'Prioritas Tinggi: Kerusakan berat pada laporan aktif memerlukan penanganan darurat',
+      bg: 'bg-red-500/15 text-severity-berat',
+      text: 'text-severity-berat',
+      dot: 'bg-severity-berat',
+    };
+  }
+
+  if (normSev === 'belum_dinilai') {
+    return {
+      key: 'perlu_penilaian',
+      label: 'Perlu Penilaian',
+      tooltip: 'Prioritas Perlu Penilaian: Laporan aktif belum diverifikasi tingkat keparahannya',
+      bg: 'bg-blue-500/15 text-blue-600 dark:text-blue-400',
+      text: 'text-blue-600 dark:text-blue-400',
+      dot: 'bg-blue-500',
+    };
+  }
+
+  if (normSev === 'sedang') {
+    return {
+      key: 'sedang',
+      label: 'Sedang',
+      tooltip: 'Prioritas Sedang: Kerusakan sedang pada laporan aktif untuk penanganan berkala',
+      bg: 'bg-amber-500/15 text-amber-700 dark:text-amber-400',
+      text: 'text-amber-700 dark:text-amber-400',
+      dot: 'bg-amber-500',
+    };
+  }
+
+  // ringan or fallback
+  return {
+    key: 'rendah',
+    label: 'Rendah',
+    tooltip: 'Prioritas Rendah: Kerusakan ringan pada laporan aktif untuk pemeliharaan rutin',
+    bg: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400',
+    text: 'text-emerald-700 dark:text-emerald-400',
+    dot: 'bg-emerald-500',
+  };
+}
+
+export function PriorityBadge({
+  severity,
+  status,
+  className,
+  ...props
+}: PriorityBadgeProps) {
+  const prio = getOperationalPriority(severity, status);
+
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider select-none border border-transparent',
+        prio.bg,
+        prio.text,
+        className
+      )}
+      title={prio.tooltip}
+      {...props}
+    >
+      <span className={cn('w-1.5 h-1.5 rounded-full', prio.dot)} aria-hidden="true" />
+      {prio.label}
     </span>
   );
 }

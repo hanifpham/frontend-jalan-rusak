@@ -21,6 +21,13 @@ export function AdminPemdesDashboardPage(): React.JSX.Element {
     error: laporanError,
   } = useAdminLaporan({ limit: 10 });
 
+  // Dedicated query for priority active reports across the whole dataset
+  const { data: priorityData, isLoading: isPriorityLoading } = useAdminLaporan({
+    status: 'aktif',
+    sort_by: 'priority',
+    limit: 5,
+  });
+
   // Use authenticated village assignment if available (Lobener Lor in seeder, or dynamic)
   const villageName =
     user?.wilayahId === 2
@@ -56,7 +63,8 @@ export function AdminPemdesDashboardPage(): React.JSX.Element {
 
         <div className="lg:col-span-5">
           <PriorityReportsCard
-            reports={laporanData?.reports}
+            reports={priorityData?.reports || laporanData?.reports}
+            isLoading={isPriorityLoading}
             onViewAll={() => {
               navigate('/pemdes/laporan');
             }}

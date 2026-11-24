@@ -33,6 +33,7 @@ export function AdminPUMapPage(): React.JSX.Element {
 
   // React Query hook for verified GET /api/admin/map/laporan
   const { data: mapData, isLoading, error, refetch } = useAdminMapReports({
+    status: status !== 'all' ? status : undefined,
     jenis_jalan: authority !== 'all' ? authority : undefined,
     severity: severity !== 'all' ? severity : undefined,
   });
@@ -119,6 +120,12 @@ export function AdminPUMapPage(): React.JSX.Element {
         typeof r.longitude === 'number' &&
         !isNaN(r.latitude) &&
         !isNaN(r.longitude) &&
+        isFinite(r.latitude) &&
+        isFinite(r.longitude) &&
+        r.latitude >= -90 &&
+        r.latitude <= 90 &&
+        r.longitude >= -180 &&
+        r.longitude <= 180 &&
         !(r.latitude === 0 && r.longitude === 0)
     );
   }, [displayedReports]);

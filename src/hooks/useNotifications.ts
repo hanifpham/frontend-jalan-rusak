@@ -14,13 +14,14 @@ export const NOTIFICATIONS_QUERY_KEY = 'notifications';
  * Supports ?page=1&limit=20
  */
 export function useNotifications(page = 1, limit = 20) {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
 
   return useQuery<NotificationListResult, Error>({
-    queryKey: [NOTIFICATIONS_QUERY_KEY, page, limit],
-    queryFn: async () => {
+    queryKey: [NOTIFICATIONS_QUERY_KEY, { userId: user?.id }, page, limit],
+    queryFn: async ({ signal }) => {
       const response = await apiClient.get<BackendNotificationResponse>('/notifikasi', {
         params: { page, limit },
+        signal,
       });
 
       const rawItems = Array.isArray(response?.data) ? response.data : [];
@@ -43,7 +44,7 @@ export function useNotifications(page = 1, limit = 20) {
         meta,
       };
     },
-    enabled: isAuthenticated,
+    enabled: isAuthenticated && Boolean(user?.id),
     refetchInterval: 30000,
     staleTime: 10000,
   });

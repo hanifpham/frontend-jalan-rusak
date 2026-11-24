@@ -88,6 +88,9 @@ export async function request<T>(
       body,
     });
   } catch (networkError) {
+    if (networkError instanceof Error && networkError.name === 'AbortError') {
+      throw networkError;
+    }
     throw normalizeHttpError(0, networkError instanceof Error ? networkError.message : 'Koneksi jaringan gagal');
   }
 

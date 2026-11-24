@@ -172,15 +172,15 @@ export function normalizeSettingsData(data?: Partial<SettingsData> | null): Sett
  * Hook to fetch current user's settings and preferences via GET /api/settings
  */
 export function useSettings() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
 
   const query = useQuery<SettingsData, Error>({
-    queryKey: [SETTINGS_QUERY_KEY],
-    queryFn: async () => {
-      const response = await apiClient.get<BackendSettingsResponse>('/settings');
+    queryKey: [SETTINGS_QUERY_KEY, { userId: user?.id }],
+    queryFn: async ({ signal }) => {
+      const response = await apiClient.get<BackendSettingsResponse>('/settings', { signal });
       return normalizeSettingsData(response.data);
     },
-    enabled: isAuthenticated,
+    enabled: isAuthenticated && Boolean(user?.id),
     staleTime: 1000 * 60 * 5,
   });
 
@@ -201,6 +201,8 @@ export function useSettings() {
  */
 export function useUpdateSettings() {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const settingsKey = [SETTINGS_QUERY_KEY, { userId: user?.id }];
 
   return useMutation<
     SettingsData,
@@ -214,10 +216,10 @@ export function useUpdateSettings() {
     },
     onMutate: async (newPayload) => {
       await queryClient.cancelQueries({ queryKey: [SETTINGS_QUERY_KEY] });
-      const previousSettings = queryClient.getQueryData<SettingsData>([SETTINGS_QUERY_KEY]);
+      const previousSettings = queryClient.getQueryData<SettingsData>(settingsKey);
 
       if (previousSettings) {
-        queryClient.setQueryData<SettingsData>([SETTINGS_QUERY_KEY], {
+        queryClient.setQueryData<SettingsData>(settingsKey, {
           ...previousSettings,
           preferences: {
             ...previousSettings.preferences,
@@ -237,7 +239,7 @@ export function useUpdateSettings() {
     },
     onError: (_err, _variables, context) => {
       if (context?.previousSettings) {
-        queryClient.setQueryData([SETTINGS_QUERY_KEY], context.previousSettings);
+        queryClient.setQueryData(settingsKey, context.previousSettings);
         applyThemeToDOM(context.previousSettings.preferences.theme);
         applyDensityToDOM(context.previousSettings.preferences.display_density);
       }
@@ -273,8 +275,8 @@ export function useLogoutAllSessions() {
 export function useSystemHealth() {
   return useQuery<SystemHealthData, Error>({
     queryKey: [HEALTH_QUERY_KEY],
-    queryFn: async () => {
-      return await apiClient.get<SystemHealthData>('/health');
+    queryFn: async ({ signal }) => {
+      return await apiClient.get<SystemHealthData>('/health', { signal });
     },
     retry: 1,
     refetchInterval: 30000,
@@ -289,8 +291,8 @@ export function useSystemInfo() {
 
   return useQuery<BackendSystemInfoResponse['data'], Error>({
     queryKey: [SYSTEM_INFO_QUERY_KEY],
-    queryFn: async () => {
-      const res = await apiClient.get<BackendSystemInfoResponse>('/system/info');
+    queryFn: async ({ signal }) => {
+      const res = await apiClient.get<BackendSystemInfoResponse>('/system/info', { signal });
       return res.data;
     },
     enabled: isAuthenticated,

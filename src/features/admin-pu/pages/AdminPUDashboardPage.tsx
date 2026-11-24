@@ -41,6 +41,14 @@ export function AdminPUDashboardPage(): React.JSX.Element {
     error: laporanError,
   } = useAdminLaporan({ limit: 10, jenis_jalan: "kabupaten" });
 
+  // Dedicated query for priority active reports on kabupaten roads
+  const { data: priorityData, isLoading: isPriorityLoading } = useAdminLaporan({
+    jenis_jalan: "kabupaten",
+    status: "aktif",
+    sort_by: "priority",
+    limit: 5,
+  });
+
   // Client-side defensive filter guaranteeing no non-kabupaten records leak into lists
   const kabupatenReports = useMemo(() => {
     return (laporanData?.reports || []).filter(
@@ -77,7 +85,8 @@ export function AdminPUDashboardPage(): React.JSX.Element {
 
         <div className="lg:col-span-5">
           <PriorityReportsCard
-            reports={kabupatenReports}
+            reports={priorityData?.reports || kabupatenReports}
+            isLoading={isPriorityLoading}
             onViewAll={() => {
               navigate("/pu/laporan");
             }}

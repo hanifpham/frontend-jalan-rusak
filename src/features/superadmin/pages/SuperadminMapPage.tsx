@@ -24,6 +24,7 @@ export function SuperadminMapPage(): React.JSX.Element {
   const [sortBy, setSortBy] = useState<MapSortFilter>('default');
 
   const { data: mapData, isLoading, error, refetch } = useAdminMapReports({
+    status: status !== 'all' ? status : undefined,
     jenis_jalan: authority !== 'all' ? authority : undefined,
     severity: severity !== 'all' ? severity : undefined,
   });
@@ -102,6 +103,12 @@ export function SuperadminMapPage(): React.JSX.Element {
         typeof r.longitude === 'number' &&
         !isNaN(r.latitude) &&
         !isNaN(r.longitude) &&
+        isFinite(r.latitude) &&
+        isFinite(r.longitude) &&
+        r.latitude >= -90 &&
+        r.latitude <= 90 &&
+        r.longitude >= -180 &&
+        r.longitude <= 180 &&
         !(r.latitude === 0 && r.longitude === 0)
     );
   }, [displayedReports]);

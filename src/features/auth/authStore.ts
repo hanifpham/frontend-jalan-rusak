@@ -11,6 +11,7 @@
  */
 import { type UserSummary, type Role } from '@/types/domain';
 import { setAuthToken, setUnauthorizedHandler } from '@/services/api/client';
+import { queryClient } from '@/app/providers';
 
 export interface AuthState {
   token: string | null;
@@ -71,6 +72,13 @@ export const authStore = {
 
   setSession(token: string, user: UserSummary): void {
     try {
+      queryClient.cancelQueries();
+      queryClient.clear();
+    } catch (e) {
+      console.warn('Gagal membersihkan cache saat setSession:', e);
+    }
+
+    try {
       localStorage.setItem(TOKEN_KEY, token);
       localStorage.setItem(USER_KEY, JSON.stringify(user));
     } catch (e) {
@@ -88,6 +96,13 @@ export const authStore = {
   },
 
   logout(): void {
+    try {
+      queryClient.cancelQueries();
+      queryClient.clear();
+    } catch (e) {
+      console.warn('Gagal membersihkan cache saat logout:', e);
+    }
+
     try {
       localStorage.removeItem(TOKEN_KEY);
       localStorage.removeItem(USER_KEY);

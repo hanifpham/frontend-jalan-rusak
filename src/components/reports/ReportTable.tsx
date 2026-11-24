@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { type Report } from "@/types/domain";
 import { AuthorityBadge } from "@/components/ui/AuthorityBadge";
+import { SeverityBadge, PriorityBadge } from "@/components/ui/Badge";
 
 export interface ReportTableProps {
   reports: Report[];
@@ -133,7 +134,7 @@ export function ReportTable({
   density = "comfortable",
   isFiltered = false,
   onResetFilters,
-  showAuthorityColumn = false,
+  showAuthorityColumn = true,
 }: ReportTableProps): React.JSX.Element {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -171,8 +172,8 @@ export function ReportTable({
             <th scope="col" className="pb-3.5 px-4 text-center">
               STATUS
             </th>
-            <th scope="col" className="pb-3.5 px-4 text-center">
-              PRIORITY
+            <th scope="col" className="pb-3.5 px-4 text-center whitespace-nowrap">
+              PRIORITAS
             </th>
             <th scope="col" className="pb-3.5 px-4 whitespace-nowrap">
               TANGGAL
@@ -383,14 +384,9 @@ export function ReportTable({
                     {report.damageType || "—"}
                   </td>
 
-                  {/* Column 4: KEPARAHAN (Honest Unknown / Dash) */}
-                  <td className={`${cellPy} px-4 text-center`}>
-                    <span
-                      className="text-muted dark:text-[#7F93AA] font-medium text-xs select-none"
-                      title="Tingkat keparahan belum dianalisis oleh backend"
-                    >
-                      —
-                    </span>
+                  {/* Column 4: KEPARAHAN */}
+                  <td className={`${cellPy} px-4 text-center whitespace-nowrap`}>
+                    <SeverityBadge severity={report.severity || "belum_dinilai"} />
                   </td>
 
                   {/* Column 5: STATUS */}
@@ -400,14 +396,9 @@ export function ReportTable({
                     <StatusCell status={report.status} />
                   </td>
 
-                  {/* Column 6: PRIORITY (Honest Unknown / Dash) */}
-                  <td className={`${cellPy} px-4 text-center`}>
-                    <span
-                      className="text-muted dark:text-[#7F93AA] font-medium text-xs select-none"
-                      title="Skor prioritas belum tersedia di backend"
-                    >
-                      —
-                    </span>
+                  {/* Column 6: PRIORITAS */}
+                  <td className={`${cellPy} px-4 text-center whitespace-nowrap`}>
+                    <PriorityBadge severity={report.severity} status={report.status} />
                   </td>
 
                   {/* Column 7: TANGGAL */}

@@ -140,7 +140,7 @@ function SeverityPill({
     },
   };
 
-  const config = colorMap[severity] || colorMap.sedang;
+  const config = colorMap[severity] || colorMap.belum_dinilai;
 
   return (
     <span

@@ -126,6 +126,7 @@ export interface BackendMapReportItem {
   catatan_admin?: string;
   name?: string;
   wilayah_id: number;
+  wilayah_nama?: string;
   created_at?: string;
 }
 
@@ -148,5 +149,7 @@ export interface AdminMapReport {
   catatanAdmin?: string;
   reporterName?: string;
   wilayahId: number;
+  wilayahNama?: string;
+  villageName?: string;
 }
 

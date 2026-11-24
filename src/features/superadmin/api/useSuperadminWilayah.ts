@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/services/api/client';
+import { useAuth } from '@/features/auth/useAuth';
 import {
   type SuperadminWilayah,
   type SuperadminWilayahResponse,
@@ -8,12 +9,14 @@ import {
 } from '@/types/superadmin';
 
 export function useSuperadminWilayah() {
+  const { user, role } = useAuth();
   return useQuery({
-    queryKey: ['superadmin', 'wilayah'],
-    queryFn: async () => {
-      const response = await apiClient.get<SuperadminWilayahResponse>('/superadmin/wilayah');
+    queryKey: ['superadmin', 'wilayah', { userId: user?.id, role }],
+    queryFn: async ({ signal }) => {
+      const response = await apiClient.get<SuperadminWilayahResponse>('/superadmin/wilayah', { signal });
       return response.data || [];
     },
+    enabled: Boolean(user?.id) && role === 'super_admin',
   });
 }
 

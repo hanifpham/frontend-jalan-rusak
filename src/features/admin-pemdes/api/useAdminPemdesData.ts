@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/services/api/client';
+import { useAuth } from '@/features/auth/useAuth';
 import {
   type Report,
   type ReportStatus,
@@ -129,12 +130,14 @@ export function normalizeBackendReport(item: BackendLaporanItem): Report {
  * Hook to fetch verified KPI stats from GET /api/admin/dashboard
  */
 export function useAdminDashboardStats() {
+  const { user, role } = useAuth();
   return useQuery({
-    queryKey: ['admin', 'dashboard', 'stats'],
-    queryFn: async () => {
-      const response = await apiClient.get<BackendDashboardStatsResponse>('/admin/dashboard');
+    queryKey: ['admin', 'dashboard', 'stats', { userId: user?.id, role, wilayahId: user?.wilayahId }],
+    queryFn: async ({ signal }) => {
+      const response = await apiClient.get<BackendDashboardStatsResponse>('/admin/dashboard', { signal });
       return response.data;
     },
+    enabled: Boolean(user?.id),
   });
 }
 
@@ -151,11 +154,12 @@ export function useAdminLaporan(options?: {
   wilayah_id?: number | string;
   start_date?: string;
   end_date?: string;
-  sort_by?: 'newest' | 'oldest';
+  sort_by?: 'newest' | 'oldest' | 'priority' | string;
 }) {
+  const { user, role } = useAuth();
   return useQuery({
-    queryKey: ['admin', 'laporan', options],
-    queryFn: async () => {
+    queryKey: ['admin', 'laporan', { userId: user?.id, role, wilayahId: user?.wilayahId }, options],
+    queryFn: async ({ signal }) => {
       const params: Record<string, string | number> = {};
       if (options?.status) params['status'] = options.status;
       if (options?.search) params['search'] = options.search;
@@ -168,12 +172,13 @@ export function useAdminLaporan(options?: {
       if (options?.end_date) params['end_date'] = options.end_date;
       if (options?.sort_by) params['sort_by'] = options.sort_by;
 
-      const response = await apiClient.get<BackendLaporanResponse>('/admin/laporan', { params });
+      const response = await apiClient.get<BackendLaporanResponse>('/admin/laporan', { params, signal });
       return {
         reports: (response.data || []).map(normalizeBackendReport),
         total: response.total || 0,
       };
     },
+    enabled: Boolean(user?.id),
   });
 }
 
@@ -192,13 +197,15 @@ export interface AdminWilayahResponse {
  * Hook to fetch active administrative regions from GET /api/admin/wilayah
  */
 export function useAdminWilayah() {
+  const { user } = useAuth();
   return useQuery({
     queryKey: ['admin', 'wilayah'],
-    queryFn: async () => {
-      const response = await apiClient.get<AdminWilayahResponse>('/admin/wilayah');
+    queryFn: async ({ signal }) => {
+      const response = await apiClient.get<AdminWilayahResponse>('/admin/wilayah', { signal });
       return response.data || [];
     },
     staleTime: 5 * 60 * 1000,
+    enabled: Boolean(user?.id),
   });
 }
 
@@ -212,15 +219,16 @@ export interface BackendLaporanDetailResponse {
  * Hook to fetch single report detail directly from verified GET /api/admin/laporan/:id
  */
 export function useAdminReportDetail(id: number | string | undefined) {
+  const { user } = useAuth();
   return useQuery({
     queryKey: ['admin', 'laporan', 'detail', String(id)],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       if (!id) throw new Error('ID laporan tidak valid');
       const numId = Number(id);
       if (isNaN(numId) || numId <= 0) throw new Error('ID laporan tidak valid');
 
       // Request directly from verified endpoint: GET /api/admin/laporan/:id
-      const response = await apiClient.get<BackendLaporanDetailResponse>(`/admin/laporan/${numId}`);
+      const response = await apiClient.get<BackendLaporanDetailResponse>(`/admin/laporan/${numId}`, { signal });
       if (!response.data) {
         throw new Error('Data laporan tidak ditemukan');
       }
@@ -230,7 +238,7 @@ export function useAdminReportDetail(id: number | string | undefined) {
         rawItem: response.data,
       };
     },
-    enabled: Boolean(id),
+    enabled: Boolean(id) && Boolean(user?.id),
   });
 }
 
@@ -351,15 +359,17 @@ export interface BackendStatusHistoryResponse {
  * Hook to fetch official audit trail of report status transitions.
  */
 export function useAdminReportStatusHistory(reportId?: number | string) {
+  const { user } = useAuth();
   return useQuery({
     queryKey: ['admin', 'laporan', 'status-history', String(reportId)],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const response = await apiClient.get<BackendStatusHistoryResponse>(
-        `/admin/laporan/${reportId}/status-history`
+        `/admin/laporan/${reportId}/status-history`,
+        { signal }
       );
       return response.data || [];
     },
-    enabled: Boolean(reportId),
+    enabled: Boolean(reportId) && Boolean(user?.id),
   });
 }
 
@@ -400,16 +410,18 @@ export interface BackendChatResponse {
  * Hook to fetch report chat history from GET /api/admin/laporan/:id/chat
  */
 export function useReportChat(reportId: number | string | undefined) {
+  const { user } = useAuth();
   return useQuery({
     queryKey: ['admin', 'chat', String(reportId)],
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       if (!reportId) return [];
       const response = await apiClient.get<BackendChatResponse>(
-        `/admin/laporan/${reportId}/chat`
+        `/admin/laporan/${reportId}/chat`,
+        { signal }
       );
       return response.data || [];
     },
-    enabled: Boolean(reportId),
+    enabled: Boolean(reportId) && Boolean(user?.id),
   });
 }
 
@@ -439,12 +451,14 @@ export interface BackendAdminInboxResponse {
  * Hook to fetch verified admin chat inbox conversations from GET /api/admin/chat
  */
 export function useAdminChatInbox() {
+  const { user, role } = useAuth();
   return useQuery({
-    queryKey: ['admin', 'chat', 'inbox'],
-    queryFn: async () => {
-      const response = await apiClient.get<BackendAdminInboxResponse>('/admin/chat');
+    queryKey: ['admin', 'chat', 'inbox', { userId: user?.id, role, wilayahId: user?.wilayahId }],
+    queryFn: async ({ signal }) => {
+      const response = await apiClient.get<BackendAdminInboxResponse>('/admin/chat', { signal });
       return response.data || [];
     },
+    enabled: Boolean(user?.id),
   });
 }
 
@@ -528,16 +542,24 @@ export function normalizeBackendMapReport(item: BackendMapReportItem): AdminMapR
     catatanAdmin: item.catatan_admin,
     reporterName: item.name,
     wilayahId: item.wilayah_id,
+    wilayahNama: item.wilayah_nama,
+    villageName: item.wilayah_nama,
   };
 }
 
 /**
  * Hook to fetch verified reports for GIS Map from GET /api/admin/map/laporan
  */
-export function useAdminMapReports(params?: { jenis_jalan?: string; status?: string; severity?: string }) {
+export function useAdminMapReports(params?: {
+  jenis_jalan?: string;
+  status?: string;
+  severity?: string;
+  wilayah_id?: string | number;
+}) {
+  const { user, role } = useAuth();
   return useQuery({
-    queryKey: ['admin', 'map', 'laporan', params],
-    queryFn: async () => {
+    queryKey: ['admin', 'map', 'laporan', { userId: user?.id, role, wilayahId: user?.wilayahId }, params],
+    queryFn: async ({ signal }) => {
       const queryParams: Record<string, string> = {};
       if (params?.jenis_jalan && params.jenis_jalan !== 'all') {
         queryParams['jenis_jalan'] = params.jenis_jalan;
@@ -548,9 +570,13 @@ export function useAdminMapReports(params?: { jenis_jalan?: string; status?: str
       if (params?.severity && params.severity !== 'all') {
         queryParams['severity'] = params.severity;
       }
+      if (params?.wilayah_id && params.wilayah_id !== 'all') {
+        queryParams['wilayah_id'] = String(params.wilayah_id);
+      }
 
       const response = await apiClient.get<BackendMapReportsResponse>('/admin/map/laporan', {
         params: Object.keys(queryParams).length > 0 ? queryParams : undefined,
+        signal,
       });
       const rawList = response.data || [];
       return {
@@ -558,6 +584,7 @@ export function useAdminMapReports(params?: { jenis_jalan?: string; status?: str
         total: response.total ?? rawList.length,
       };
     },
+    enabled: Boolean(user?.id),
   });
 }
 

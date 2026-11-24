@@ -34,12 +34,19 @@ export function SuperadminDashboardPage(): React.JSX.Element {
     refetch: refetchStats,
   } = useAdminDashboardStats();
 
-  // Recent/priority report records across all jurisdictions
+  // Recent report records across all jurisdictions
   const {
     data: laporanData,
     isLoading: isLaporanLoading,
     error: laporanError,
   } = useAdminLaporan({ limit: 10 });
+
+  // Dedicated query for priority active reports across all jurisdictions
+  const { data: priorityData, isLoading: isPriorityLoading } = useAdminLaporan({
+    status: 'aktif',
+    sort_by: 'priority',
+    limit: 5,
+  });
 
   const allReports = laporanData?.reports || [];
   const userName = user?.nama || 'Superadmin';
@@ -85,7 +92,8 @@ export function SuperadminDashboardPage(): React.JSX.Element {
 
         <div className="lg:col-span-5">
           <PriorityReportsCard
-            reports={allReports}
+            reports={priorityData?.reports || allReports}
+            isLoading={isPriorityLoading}
             onViewAll={() => {
               navigate('/superadmin/laporan');
             }}

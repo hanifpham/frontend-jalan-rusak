@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/services/api/client';
+import { useAuth } from '@/features/auth/useAuth';
 import {
   type SuperadminUser,
   type SuperadminUsersResponse,
@@ -15,18 +16,20 @@ export interface SuperadminUsersFilter {
 }
 
 export function useSuperadminUsers(filters?: SuperadminUsersFilter) {
+  const { user, role } = useAuth();
   return useQuery({
-    queryKey: ['superadmin', 'users', filters],
-    queryFn: async () => {
+    queryKey: ['superadmin', 'users', { userId: user?.id, role }, filters],
+    queryFn: async ({ signal }) => {
       const params: Record<string, string | number> = {};
       if (filters?.page) params.page = filters.page;
       if (filters?.limit) params.limit = filters.limit;
       if (filters?.role && filters.role !== 'all') params.role = filters.role;
       if (filters?.search && filters.search.trim()) params.search = filters.search.trim();
 
-      const response = await apiClient.get<SuperadminUsersResponse>('/superadmin/users', { params });
+      const response = await apiClient.get<SuperadminUsersResponse>('/superadmin/users', { params, signal });
       return response.data;
     },
+    enabled: Boolean(user?.id) && role === 'super_admin',
   });
 }
 

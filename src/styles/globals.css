@@ -161,3 +161,67 @@ body {
   background: #B4C4D5;
 }
 
+
+@keyframes pageEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-page-enter {
+  animation: pageEnter 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.stagger-page > * > * {
+  animation: pageEnter 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.stagger-page > * > *:nth-child(1) { animation-delay: 0ms; }
+.stagger-page > * > *:nth-child(2) { animation-delay: 110ms; }
+.stagger-page > * > *:nth-child(3) { animation-delay: 220ms; }
+.stagger-page > * > *:nth-child(4) { animation-delay: 330ms; }
+.stagger-page > * > *:nth-child(5) { animation-delay: 440ms; }
+.stagger-page > * > *:nth-child(6) { animation-delay: 550ms; }
+
+/* Interactive micro-interactions for Admin & Superadmin panels */
+#main-content button,
+#main-content a,
+header button,
+nav button {
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms ease,
+    border-color 180ms ease;
+}
+
+#main-content button:active:not(:disabled),
+header button:active:not(:disabled),
+nav button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+#main-content [class*="rounded-card"],
+#main-content [class*="rounded-2xl"],
+#main-content [class*="rounded-3xl"] {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms ease;
+}
+
+#main-content a[class*="rounded-"]:hover,
+#main-content button[class*="rounded-"]:hover {
+  transform: translateY(-2px);
+}
+
+#main-content tbody tr {
+  transition: background-color 160ms ease, transform 160ms ease;
+}
+
+#main-content tbody tr:hover {
+  background-color: rgba(0, 119, 182, 0.04);
+}

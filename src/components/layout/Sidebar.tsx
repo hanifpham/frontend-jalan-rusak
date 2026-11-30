@@ -38,9 +38,16 @@ const iconRegistry: Record<
   Layers,
 };
 
+interface SidebarProps {
+  isOpen?: boolean;
+  onClose?: () => void;
+  onRequestLogout?: () => void;
+}
+
 export function Sidebar({
   isOpen = false,
   onClose,
+  onRequestLogout,
 }: SidebarProps): React.JSX.Element {
   const { role, logout } = useAuth();
   const location = useLocation();
@@ -114,7 +121,7 @@ export function Sidebar({
 
         <button
           type="button"
-          onClick={logout}
+          onClick={() => (onRequestLogout ? onRequestLogout() : logout())}
           title="Keluar dari Akun"
           className="w-12 h-12 rounded-full text-muted dark:text-[#AFC0D4] hover:bg-red-50 dark:hover:bg-red-950/30 hover:text-severity-berat dark:hover:text-red-400 flex items-center justify-center transition-all active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-severity-berat"
           aria-label="Keluar dari akun"
@@ -185,7 +192,11 @@ export function Sidebar({
           type="button"
           onClick={() => {
             onClose?.();
-            logout();
+            if (onRequestLogout) {
+              onRequestLogout();
+            } else {
+              logout();
+            }
           }}
           className="w-full flex items-center gap-3 px-4 py-3 rounded-full text-sm font-semibold text-severity-berat dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer"
         >

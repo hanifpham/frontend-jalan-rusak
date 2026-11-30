@@ -1,22 +1,66 @@
-import React, { useState } from "react";
-import { Outlet } from "react-router-dom";
+import React, { useEffect, useState } from "react";
+import { Outlet, useLocation } from "react-router-dom";
+import AOS from "aos";
 import { TopNavbar } from "./TopNavbar";
 import { Sidebar } from "./Sidebar";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
+import { LogoutConfirmModal } from "@/components/common/LogoutConfirmModal";
+import { useAuth } from "@/features/auth/useAuth";
 
 export function AppShell(): React.JSX.Element {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [logoutModalOpen, setLogoutModalOpen] = useState(false);
+  const { logout } = useAuth();
+  const location = useLocation();
+
+  useEffect(() => {
+    AOS.init({
+      duration: 520,
+      easing: "ease-out-cubic",
+      once: true,
+      offset: 16,
+    });
+  }, []);
+
+  useEffect(() => {
+    const raf = window.requestAnimationFrame(() => {
+      const main = document.getElementById("main-content");
+      if (main) {
+        const containers = main.querySelectorAll<HTMLElement>(
+          ":scope > div > div > *, :scope > div > section, :scope > div > div > div > *"
+        );
+        containers.forEach((el, idx) => {
+          if (!el.hasAttribute("data-aos")) {
+            el.setAttribute("data-aos", "fade-up");
+            el.setAttribute("data-aos-delay", String(Math.min(idx * 55, 220)));
+          }
+        });
+      }
+      AOS.refreshHard();
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [location.pathname]);
 
   return (
     <div className="min-h-screen bg-canvas dark:bg-[#07111F] text-navy-deepest antialiased flex flex-col pb-12">
-      {/* Floating Centered Top Navbar */}
-      <TopNavbar onMenuToggle={() => setMobileMenuOpen((prev) => !prev)} />
+      <LogoutConfirmModal
+        open={logoutModalOpen}
+        onClose={() => setLogoutModalOpen(false)}
+        onConfirm={logout}
+      />
 
-      {/* Main Layout Wrapper: Compact 72px Sidebar + Main Content Area */}
-      <div className="px-6 md:px-10 py-8 gap-8 md:gap-10 w-[95%] mx-auto relative flex items-start flex-1">
+      <div className="relative z-40">
+        <TopNavbar
+          onMenuToggle={() => setMobileMenuOpen((prev) => !prev)}
+          onRequestLogout={() => setLogoutModalOpen(true)}
+        />
+      </div>
+
+      <div className="px-6 md:px-10 py-8 gap-8 md:gap-10 w-[95%] mx-auto relative z-10 flex items-start flex-1">
         <Sidebar
           isOpen={mobileMenuOpen}
           onClose={() => setMobileMenuOpen(false)}
+          onRequestLogout={() => setLogoutModalOpen(true)}
         />
 
         <main
@@ -25,7 +69,9 @@ export function AppShell(): React.JSX.Element {
           tabIndex={-1}
         >
           <ErrorBoundary>
-            <Outlet />
+            <div key={location.pathname} className="stagger-page">
+              <Outlet />
+            </div>
           </ErrorBoundary>
         </main>
       </div>

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { z } from 'zod';
-import { ShieldCheck, AlertCircle, LogIn } from 'lucide-react';
+import { AlertCircle, LogIn } from 'lucide-react';
 import { apiClient } from '@/services/api/client';
 import { isApiError } from '@/services/api/errors';
 import { useAuth } from './useAuth';
@@ -9,7 +9,6 @@ import { type UserSummary, type Role } from '@/types/domain';
 import { getDefaultLandingRoute, isPathAllowedForRole } from '@/lib/permissions';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/Card';
 
 const loginSchema = z.object({
   email: z
@@ -60,6 +59,7 @@ export function LoginPage(): React.JSX.Element {
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [isRedirecting, setIsRedirecting] = useState(false);
 
   // If redirected with serverError in location state
   useEffect(() => {
@@ -136,9 +136,6 @@ export function LoginPage(): React.JSX.Element {
         profilePhoto: response.user?.foto_profil || response.user?.profil_photo,
       };
 
-      login(token, user);
-
-      // Determine authoritative landing route based on user role
       const defaultLanding = getDefaultLandingRoute(user.role);
       const rawFrom = (location.state as { from?: { pathname: string } })?.from?.pathname;
 
@@ -148,6 +145,9 @@ export function LoginPage(): React.JSX.Element {
           ? rawFrom
           : defaultLanding;
 
+      setIsRedirecting(true);
+      await new Promise((resolve) => setTimeout(resolve, 900));
+      login(token, user);
       navigate(targetRoute, { replace: true });
     } catch (err: unknown) {
       if (isApiError(err)) {
@@ -164,87 +164,130 @@ export function LoginPage(): React.JSX.Element {
 
   return (
     <main className="min-h-screen bg-canvas flex flex-col justify-center items-center p-4 sm:p-6">
-      <div className="w-full max-w-md">
-        {/* Brand Header */}
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-full bg-navy-primary text-white mb-3 shadow-md">
-            <ShieldCheck className="w-7 h-7" aria-hidden="true" />
+      {isRedirecting && (
+        <div
+          className="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-gradient-to-br from-[#0077B6] via-[#005F8D] to-[#023E8A] text-white"
+          aria-live="polite"
+        >
+          <div className="relative flex items-center justify-center">
+            <div className="absolute h-28 w-28 rounded-3xl bg-white/15 blur-xl animate-pulse" />
+            <div className="relative flex h-24 w-24 items-center justify-center rounded-3xl bg-white p-2.5 shadow-2xl ring-4 ring-white/25">
+              <img
+                src="/logo-roadis.jpg"
+                alt="Logo ROADIS"
+                className="h-full w-full rounded-2xl object-contain"
+              />
+            </div>
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-navy-deepest">
-            ROADIS Indramayu
-          </h1>
-          <p className="mt-1 text-sm text-muted">
-            Portal Administrasi & Pemantauan Kerusakan Jalan
+          <h2 className="mt-6 text-xl font-extrabold tracking-wider">ROADIS</h2>
+          <p className="mt-1 text-xs font-medium text-white/80">
+            Berhasil Masuk! Memuat Dashboard...
+          </p>
+          <div className="mt-5 h-1 w-36 overflow-hidden rounded-full bg-white/20">
+            <div className="h-full w-1/2 animate-pulse rounded-full bg-white" />
+          </div>
+        </div>
+      )}
+
+      <div className="w-full max-w-4xl rounded-[28px] md:rounded-[34px] bg-white shadow-2xl border border-slate-200/70 overflow-hidden grid grid-cols-1 md:grid-cols-2 animate-page-enter">
+        {/* Mobile Brand Header */}
+        <div className="md:hidden bg-gradient-to-br from-[#0077B6] via-[#005F8D] to-[#023E8A] text-white px-6 py-7 rounded-b-[36px] text-center">
+          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-white p-2 mb-3 shadow-lg">
+            <img
+              src="/logo-roadis.jpg"
+              alt="Logo ROADIS"
+              className="w-full h-full object-contain rounded-xl"
+            />
+          </div>
+          <h1 className="text-xl font-extrabold tracking-tight">ROADIS Indramayu</h1>
+          <p className="mt-1 text-xs text-white/80">
+            Portal Administrasi & Pemantauan Jalan
           </p>
         </div>
 
-        {/* Login Card */}
-        <Card className="border-blue-pale/50 shadow-md">
-          <CardHeader className="pb-4">
-            <CardTitle className="text-lg text-navy-deepest">Masuk ke Akun</CardTitle>
-            <CardDescription>
+        {/* Left: Login Form */}
+        <div className="p-6 sm:p-10 md:p-11 flex flex-col justify-center">
+          <div className="mb-6">
+            <h2 className="text-2xl font-extrabold tracking-tight text-navy-deepest">
+              Masuk ke Akun
+            </h2>
+            <p className="mt-1.5 text-xs sm:text-sm text-muted">
               Masukkan kredensial resmi administrator untuk mengakses dashboard.
-            </CardDescription>
-          </CardHeader>
+            </p>
+          </div>
 
-          <CardContent>
-            {serverError && (
-              <div
-                className="mb-5 p-3.5 rounded-control bg-severity-berat/10 border border-severity-berat/20 flex items-start gap-2.5 text-xs text-severity-berat font-medium"
-                role="alert"
+          {serverError && (
+            <div
+              className="mb-5 p-3.5 rounded-control bg-severity-berat/10 border border-severity-berat/20 flex items-start gap-2.5 text-xs text-severity-berat font-medium"
+              role="alert"
+            >
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+              <span>{serverError}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+            <Input
+              label="Alamat Email"
+              id="login-email"
+              type="email"
+              required
+              autoComplete="email"
+              placeholder="nama@indramayukab.go.id"
+              value={email}
+              error={formErrors.email}
+              onChange={(e) => setEmail(e.target.value)}
+              disabled={isLoading}
+            />
+
+            <Input
+              label="Kata Sandi"
+              id="login-password"
+              type="password"
+              required
+              autoComplete="current-password"
+              placeholder="••••••••"
+              value={password}
+              error={formErrors.password}
+              onChange={(e) => setPassword(e.target.value)}
+              disabled={isLoading}
+            />
+
+            <div className="pt-2">
+              <Button
+                type="submit"
+                variant="primary"
+                size="md"
+                className="w-full"
+                isLoading={isLoading}
+                leftIcon={<LogIn className="w-4 h-4" />}
               >
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-                <span>{serverError}</span>
-              </div>
-            )}
+                Masuk Sekarang
+              </Button>
+            </div>
+          </form>
 
-            <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-              <Input
-                label="Alamat Email"
-                id="login-email"
-                type="email"
-                required
-                autoComplete="email"
-                placeholder="nama@indramayukab.go.id"
-                value={email}
-                error={formErrors.email}
-                onChange={(e) => setEmail(e.target.value)}
-                disabled={isLoading}
-              />
+          <p className="mt-6 text-center md:text-left text-[11px] text-muted">
+            Akses terbatas untuk personel berwenang Pemkab Indramayu & Dinas PU.
+          </p>
+        </div>
 
-              <Input
-                label="Kata Sandi"
-                id="login-password"
-                type="password"
-                required
-                autoComplete="current-password"
-                placeholder="••••••••"
-                value={password}
-                error={formErrors.password}
-                onChange={(e) => setPassword(e.target.value)}
-                disabled={isLoading}
-              />
-
-              <div className="pt-2">
-                <Button
-                  type="submit"
-                  variant="primary"
-                  size="md"
-                  className="w-full"
-                  isLoading={isLoading}
-                  leftIcon={<LogIn className="w-4 h-4" />}
-                >
-                  Masuk Sekarang
-                </Button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
-
-        {/* Security Notice */}
-        <p className="mt-6 text-center text-xs text-muted">
-          Akses terbatas untuk personel berwenang Pemkab Indramayu & Dinas PU.
-        </p>
+        {/* Right: Curved Brand Panel (Desktop) */}
+        <div className="hidden md:flex flex-col items-center justify-center text-center p-10 bg-gradient-to-br from-[#0077B6] via-[#005F8D] to-[#023E8A] text-white rounded-l-[110px] relative overflow-hidden">
+          <div className="inline-flex items-center justify-center w-24 h-24 rounded-3xl bg-white p-3 mb-5 shadow-2xl ring-4 ring-white/20">
+            <img
+              src="/logo-roadis.jpg"
+              alt="Logo ROADIS"
+              className="w-full h-full object-contain rounded-2xl"
+            />
+          </div>
+          <h1 className="text-2xl font-extrabold tracking-tight">
+            ROADIS Indramayu
+          </h1>
+          <p className="mt-2.5 text-sm leading-relaxed text-white/85 max-w-xs">
+            Portal Administrasi & Pemantauan Kerusakan Jalan Kabupaten Indramayu.
+          </p>
+        </div>
       </div>
     </main>
   );

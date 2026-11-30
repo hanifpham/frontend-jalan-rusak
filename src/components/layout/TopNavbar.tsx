@@ -57,7 +57,12 @@ function RoadLogoIcon({
   );
 }
 
-export function TopNavbar({ onMenuToggle }: TopNavbarProps): React.JSX.Element {
+interface TopNavbarProps {
+  onMenuToggle?: () => void;
+  onRequestLogout?: () => void;
+}
+
+export function TopNavbar({ onMenuToggle, onRequestLogout }: TopNavbarProps): React.JSX.Element {
   const { user, role, logout } = useAuth();
   const { data: profile } = useProfile();
   const navItems = getAuthorizedNavigation(role);
@@ -218,7 +223,11 @@ export function TopNavbar({ onMenuToggle }: TopNavbarProps): React.JSX.Element {
           className="flex items-center gap-2 group select-none"
           title="Beranda ROADIS"
         >
-          <RoadLogoIcon className="text-navy-primary dark:text-[#5483B3] group-hover:text-navy-deepest dark:group-hover:text-white transition-colors" />
+          <img
+            src="/logo-roadis.jpg"
+            alt="Logo ROADIS"
+            className="h-9 w-9 rounded-xl object-contain"
+          />
           <span className="text-[26px] font-bold text-navy-deepest tracking-tight select-none leading-none">
             ROADIS
           </span>
@@ -468,7 +477,11 @@ export function TopNavbar({ onMenuToggle }: TopNavbarProps): React.JSX.Element {
                   type="button"
                   onClick={() => {
                     setProfileMenuOpen(false);
-                    logout();
+                    if (onRequestLogout) {
+                      onRequestLogout();
+                    } else {
+                      logout();
+                    }
                   }}
                   className="w-full flex items-center justify-between px-3 py-2.5 text-xs font-semibold text-severity-berat dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-2xl transition-all cursor-pointer group"
                   role="menuitem"

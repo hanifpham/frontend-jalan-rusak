@@ -4,6 +4,7 @@ import { LoginPage } from '@/features/auth/LoginPage';
 import { ProtectedRoute } from '@/features/auth/ProtectedRoute';
 import { RoleGuard } from '@/features/auth/RoleGuard';
 import { AppShell } from '@/components/layout/AppShell';
+import { SplashScreenOverlay } from '@/components/common/SplashScreenOverlay';
 import { useAuth } from '@/features/auth/useAuth';
 
 // Admin Pemdes Pages
@@ -106,6 +107,7 @@ function RoleRouteRedirect({
 export function AppRouter(): React.JSX.Element {
   return (
     <BrowserRouter>
+      <SplashScreenOverlay />
       <Routes>
         {/* Public Login Route */}
         <Route path="/login" element={<LoginPage />} />

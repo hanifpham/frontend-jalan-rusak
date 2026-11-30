@@ -26,39 +26,6 @@ import { GlobalQuickSearchModal } from "./GlobalQuickSearchModal";
 
 export interface TopNavbarProps {
   onMenuToggle?: () => void;
-}
-
-/**
- * RoadLogoIcon
- * Pixel-accurate reproduction of the ROADIS road emblem from Stitch reference.
- * Features dual road boundaries and dashed central dividing lanes.
- */
-function RoadLogoIcon({
-  className,
-}: {
-  className?: string;
-}): React.JSX.Element {
-  return (
-    <svg
-      viewBox="0 0 32 32"
-      fill="currentColor"
-      className={cn("w-7 h-7 md:w-8 md:h-8 shrink-0", className)}
-      aria-hidden="true"
-    >
-      {/* Left road lane curb */}
-      <rect x="4" y="3" width="4" height="26" rx="2" />
-      {/* Right road lane curb */}
-      <rect x="24" y="3" width="4" height="26" rx="2" />
-      {/* Center lane divider dashes */}
-      <rect x="14" y="4" width="4" height="5" rx="1.5" />
-      <rect x="14" y="13.5" width="4" height="5" rx="1.5" />
-      <rect x="14" y="23" width="4" height="5" rx="1.5" />
-    </svg>
-  );
-}
-
-interface TopNavbarProps {
-  onMenuToggle?: () => void;
   onRequestLogout?: () => void;
 }
 

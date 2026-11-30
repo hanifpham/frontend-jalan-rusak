@@ -33,6 +33,10 @@
   color-scheme: light;
 }
 
+html:has(.report-export-dialog:modal) {
+  overflow: hidden;
+}
+
 :root.dark,
 [data-theme="dark"] {
   color-scheme: dark;

@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 export interface SidebarProps {
   isOpen?: boolean;
   onClose?: () => void;
+  onRequestLogout?: () => void;
 }
 
 const iconRegistry: Record<
@@ -37,12 +38,6 @@ const iconRegistry: Record<
   Users,
   Layers,
 };
-
-interface SidebarProps {
-  isOpen?: boolean;
-  onClose?: () => void;
-  onRequestLogout?: () => void;
-}
 
 export function Sidebar({
   isOpen = false,

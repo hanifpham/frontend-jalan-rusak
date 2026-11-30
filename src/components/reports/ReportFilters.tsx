@@ -706,34 +706,30 @@ export function ReportFilters({
           </button>
         </div>
 
-        {/* Export Button (Matching design screenshot) */}
         <div className="flex items-center">
           <button
             type="button"
             onClick={handleExportClick}
             className="inline-flex items-center gap-2 bg-white dark:bg-[#0D1A2D] hover:bg-canvas dark:hover:bg-white/5 border border-blue-pale/50 dark:border-white/10 px-4 py-2 rounded-full text-[13px] font-medium text-navy-deepest dark:text-white shadow-xs transition-colors cursor-pointer active:scale-95"
-            title="Export data laporan ke file Excel (.xlsx), CSV, atau PDF"
+            aria-haspopup={onExport ? undefined : "dialog"}
           >
             <Download
               className="w-4 h-4 text-blue-medium shrink-0"
               aria-hidden="true"
             />
             <span className="font-semibold text-navy-deepest dark:text-white">
-              Export
-            </span>
-            <span className="bg-blue-pale/40 dark:bg-[#5483B3]/20 text-navy-primary dark:text-blue-pale text-[10px] font-bold px-1.5 py-0.5 rounded">
-              PDF/XLS/CSV
+              Ekspor
             </span>
           </button>
         </div>
       </div>
 
-      {/* Export Modal Dialog */}
-      <ReportExportModal
-        isOpen={exportModalOpen}
-        onClose={() => setExportModalOpen(false)}
-        filters={exportFilters}
-      />
+      {exportModalOpen && (
+        <ReportExportModal
+          onClose={() => setExportModalOpen(false)}
+          filters={exportFilters}
+        />
+      )}
     </div>
   );
 }

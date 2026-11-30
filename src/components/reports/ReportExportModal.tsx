@@ -1,388 +1,230 @@
-import React, { useState, useEffect } from 'react';
-import { Download, AlertCircle, CheckCircle2, Loader2, X, FileSpreadsheet, FileText, Info } from 'lucide-react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import {
+  AlertCircle,
+  CheckCircle2,
+  Download,
+  FileText,
+  Loader2,
+  FileSpreadsheet,
+  Table2,
+  X,
+} from 'lucide-react';
 import { apiClient } from '@/services/api/client';
 
+const formats = {
+  pdf: {
+    label: 'PDF',
+    description: 'Dokumen siap cetak',
+    icon: FileText,
+    iconColor: 'text-red-700 dark:text-red-400',
+    accept: 'application/pdf, application/json',
+    limit: '1.000',
+  },
+  xlsx: {
+    label: 'Excel',
+    description: 'Lembar kerja (.xlsx)',
+    icon: FileSpreadsheet,
+    iconColor: 'text-emerald-700 dark:text-emerald-400',
+    accept: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/json',
+    limit: '10.000',
+  },
+  csv: {
+    label: 'CSV',
+    description: 'Data untuk impor',
+    icon: Table2,
+    iconColor: 'text-blue-700 dark:text-blue-400',
+    accept: 'text/csv, text/plain, */*',
+    limit: '10.000',
+  },
+} as const;
+
+type ExportFormat = keyof typeof formats;
+const formatOptions = Object.keys(formats) as ExportFormat[];
+
 export interface ReportExportModalProps {
-  isOpen: boolean;
   onClose: () => void;
   filters?: Record<string, string | number | boolean | undefined | null>;
 }
 
-export function ReportExportModal({
-  isOpen,
-  onClose,
-  filters,
-}: ReportExportModalProps): React.JSX.Element | null {
-  const [selectedFormat, setSelectedFormat] = useState<'xlsx' | 'csv' | 'pdf'>('pdf');
+export function ReportExportModal({ onClose, filters }: ReportExportModalProps) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const radioName = useId();
+  const [selectedFormat, setSelectedFormat] = useState<ExportFormat>('pdf');
   const [isExporting, setIsExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
-  const [exportSuccess, setExportSuccess] = useState<string | null>(null);
+  const [downloadStarted, setDownloadStarted] = useState(false);
 
-  // Reset modal state on open / close
-  useEffect(() => {
-    if (isOpen) {
-      setExportError(null);
-      setExportSuccess(null);
-      setIsExporting(false);
-      setSelectedFormat('pdf');
-    }
-  }, [isOpen]);
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
 
-  // Handle ESC key press
-  useEffect(() => {
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape' && !isExporting) {
-        onClose();
-      }
-    }
-    if (isOpen) {
-      document.addEventListener('keydown', handleKeyDown);
-    }
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isOpen, isExporting, onClose]);
-
-  if (!isOpen) return null;
-
-  // Compute active filters summary labels for user visibility
-  const activeFilterEntries: Array<{ label: string; value: string }> = [];
-  if (filters) {
-    if (filters.status && filters.status !== 'all') {
-      activeFilterEntries.push({ label: 'Status', value: String(filters.status) });
-    }
-    if (filters.severity && filters.severity !== 'all') {
-      activeFilterEntries.push({ label: 'Tingkat Keparahan', value: String(filters.severity) });
-    }
-    if (filters.jenis_jalan && filters.jenis_jalan !== 'all') {
-      activeFilterEntries.push({ label: 'Jenis Jalan', value: String(filters.jenis_jalan) });
-    }
-    if (filters.wilayah_id && filters.wilayah_id !== 'all') {
-      activeFilterEntries.push({ label: 'Wilayah ID', value: String(filters.wilayah_id) });
-    }
-    if (filters.start_date || filters.end_date) {
-      const start = filters.start_date ? String(filters.start_date) : 'Awal';
-      const end = filters.end_date ? String(filters.end_date) : 'Sekarang';
-      activeFilterEntries.push({ label: 'Periode', value: `${start} s/d ${end}` });
-    }
-    if (filters.search && String(filters.search).trim() !== '') {
-      activeFilterEntries.push({ label: 'Pencarian', value: `"${String(filters.search).trim()}"` });
-    }
-    if (filters.sort_by && filters.sort_by !== 'default') {
-      activeFilterEntries.push({ label: 'Urutan', value: String(filters.sort_by) });
-    }
+  function dismiss() {
+    if (!isExporting) onClose();
   }
 
-  const handleDownload = async () => {
+  const format = formats[selectedFormat];
+  const params: Record<string, string | number> = {};
+  for (const [key, value] of Object.entries(filters ?? {})) {
+    if (value == null || value === '' || value === 'all' || value === 'default') continue;
+    params[key] = typeof value === 'boolean' ? String(value) : value;
+  }
+
+  const filterSummary = [
+    params.status && `Status ${String(params.status).replaceAll('_', ' ')}`,
+    params.severity && `Keparahan ${String(params.severity).replaceAll('_', ' ')}`,
+    params.jenis_jalan && `Jalan ${params.jenis_jalan}`,
+    params.wilayah_id && `Wilayah #${params.wilayah_id}`,
+    params.start_date || params.end_date
+      ? `${params.start_date ?? 'Awal'} – ${params.end_date ?? 'Sekarang'}`
+      : null,
+    params.search && `“${params.search}”`,
+    params.sort_by === 'newest' && 'Urutan terbaru',
+    params.sort_by === 'oldest' && 'Urutan terlama',
+  ].filter(Boolean).join(' · ');
+
+  async function handleDownload() {
+    if (isExporting) return;
     setIsExporting(true);
     setExportError(null);
-    setExportSuccess(null);
+    setDownloadStarted(false);
 
     try {
-      // Build clean query params excluding 'all', undefined, or empty values
-      const params: Record<string, string | number> = {};
-      if (filters) {
-        Object.entries(filters).forEach(([key, val]) => {
-          if (val !== undefined && val !== null && val !== '' && val !== 'all' && val !== 'default') {
-            params[key] = typeof val === 'boolean' ? String(val) : val;
-          }
-        });
+      const response = await apiClient.get<Blob | string>(
+        `/admin/laporan/export/${selectedFormat}`,
+        {
+          params,
+          responseType: selectedFormat === 'csv' ? 'text' : 'blob',
+          headers: { Accept: format.accept },
+        },
+      );
+
+      const file = typeof response === 'string' && selectedFormat === 'csv' && response.trim()
+        ? new Blob([response], { type: 'text/csv;charset=utf-8;' })
+        : response;
+
+      if (!(file instanceof Blob) || !file.size) {
+        throw new Error(`Berkas ${format.label} kosong.`);
       }
 
+      const downloadUrl = URL.createObjectURL(file);
+      const link = document.createElement('a');
       const dateStamp = new Date().toISOString().slice(0, 10);
-
-      if (selectedFormat === 'pdf') {
-        // Fetch binary PDF blob
-        const blobData = await apiClient.get<Blob>('/admin/laporan/export/pdf', {
-          params,
-          responseType: 'blob',
-          headers: {
-            Accept: 'application/pdf, application/json',
-          },
-        });
-
-        if (!blobData || !(blobData instanceof Blob) || blobData.size === 0) {
-          throw new Error('Data berkas PDF yang diterima dari server kosong');
-        }
-
-        const downloadUrl = window.URL.createObjectURL(blobData);
-        const downloadLink = document.createElement('a');
-        downloadLink.href = downloadUrl;
-        downloadLink.setAttribute('download', `laporan-jalan-rusak-${dateStamp}.pdf`);
-
-        document.body.appendChild(downloadLink);
-        downloadLink.click();
-        document.body.removeChild(downloadLink);
-        window.URL.revokeObjectURL(downloadUrl);
-
-        setExportSuccess('Dokumen PDF resmi berhasil dibuat dan diunduh ke perangkat Anda.');
-      } else if (selectedFormat === 'xlsx') {
-        // Fetch binary XLSX blob
-        const blobData = await apiClient.get<Blob>('/admin/laporan/export/xlsx', {
-          params,
-          responseType: 'blob',
-          headers: {
-            Accept: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/json',
-          },
-        });
-
-        if (!blobData || !(blobData instanceof Blob) || blobData.size === 0) {
-          throw new Error('Data berkas Excel yang diterima dari server kosong');
-        }
-
-        const downloadUrl = window.URL.createObjectURL(blobData);
-        const downloadLink = document.createElement('a');
-        downloadLink.href = downloadUrl;
-        downloadLink.setAttribute('download', `laporan-jalan-rusak-${dateStamp}.xlsx`);
-
-        document.body.appendChild(downloadLink);
-        downloadLink.click();
-        document.body.removeChild(downloadLink);
-        window.URL.revokeObjectURL(downloadUrl);
-
-        setExportSuccess('File Excel (.xlsx) berhasil dibuat dan diunduh ke perangkat Anda.');
-      } else {
-        // Fetch CSV string via existing apiClient
-        const csvData = await apiClient.get<string>('/admin/laporan/export/csv', {
-          params,
-          headers: {
-            Accept: 'text/csv, text/plain, */*',
-          },
-        });
-
-        if (!csvData || typeof csvData !== 'string' || csvData.trim().length === 0) {
-          throw new Error('Data CSV yang diterima dari server kosong');
-        }
-
-        // Create native UTF-8 Blob and trigger browser download
-        const blob = new Blob([csvData], { type: 'text/csv;charset=utf-8;' });
-        const downloadUrl = window.URL.createObjectURL(blob);
-        const downloadLink = document.createElement('a');
-        downloadLink.href = downloadUrl;
-        downloadLink.setAttribute('download', `laporan-jalan-rusak-${dateStamp}.csv`);
-
-        document.body.appendChild(downloadLink);
-        downloadLink.click();
-        document.body.removeChild(downloadLink);
-        window.URL.revokeObjectURL(downloadUrl);
-
-        setExportSuccess('File CSV berhasil dibuat dan diunduh ke perangkat Anda.');
-      }
-    } catch (err: unknown) {
-      const errorMessage =
-        err instanceof Error ? err.message : 'Terjadi kesalahan saat memproses ekspor data laporan.';
-      setExportError(errorMessage);
+      link.href = downloadUrl;
+      link.download = `laporan-jalan-rusak-${dateStamp}.${selectedFormat}`;
+      dialogRef.current?.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 0);
+      setDownloadStarted(true);
+    } catch (error) {
+      setExportError(error instanceof Error ? error.message : 'Berkas gagal diunduh.');
     } finally {
       setIsExporting(false);
     }
-  };
+  }
 
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-navy-deepest/50 backdrop-blur-xs animate-in fade-in duration-200"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="export-modal-title"
+  return createPortal(
+    <dialog
+      ref={dialogRef}
+      className="report-export-dialog fixed inset-0 m-auto max-h-[calc(100dvh_-_2rem)] w-[calc(100%_-_2rem)] max-w-md overflow-y-auto overscroll-contain rounded-card border border-gray-200 bg-white text-navy-deepest shadow-2xl backdrop:bg-slate-950/55"
+      aria-labelledby={titleId}
+      onCancel={(event) => {
+        event.preventDefault();
+        dismiss();
+      }}
     >
-      <div className="bg-white dark:bg-[#0D1A2D] rounded-3xl border border-blue-pale/50 dark:border-white/10 shadow-2xl max-w-lg w-full p-6 relative overflow-hidden animate-in zoom-in-95 duration-150 flex flex-col gap-5">
-        {/* Close Button */}
+      <header className="flex items-center justify-between gap-4 px-5 pt-5 sm:px-6 sm:pt-6">
+        <h2 id={titleId} className="text-xl font-semibold tracking-tight">
+          Ekspor laporan
+        </h2>
         <button
           type="button"
-          onClick={onClose}
+          aria-label="Tutup ekspor"
+          onClick={dismiss}
           disabled={isExporting}
-          className="absolute right-5 top-5 p-1.5 rounded-full hover:bg-canvas dark:hover:bg-white/10 text-muted hover:text-navy-deepest dark:hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-          aria-label="Tutup Dialog"
+          className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-muted transition-colors hover:bg-canvas hover:text-navy-deepest focus-visible:outline-2 focus-visible:outline-blue-medium disabled:cursor-not-allowed disabled:opacity-50"
         >
-          <X className="w-5 h-5" aria-hidden="true" />
+          <X className="size-5" aria-hidden="true" />
         </button>
+      </header>
 
-        {/* Modal Header */}
-        <div className="flex items-center gap-3.5 pr-8">
-          <div className="w-12 h-12 rounded-full bg-blue-pale/40 dark:bg-white/10 text-navy-primary dark:text-blue-pale flex items-center justify-center shrink-0">
-            <Download className="w-6 h-6" aria-hidden="true" />
-          </div>
-          <div>
-            <h3 id="export-modal-title" className="text-lg font-bold text-navy-deepest dark:text-white">
-              Export Dokumen Laporan
-            </h3>
-            <p className="text-xs text-muted dark:text-[#8FA4BA]">
-              Unduh data laporan jalan rusak sesuai kewenangan dan filter aktif
-            </p>
-          </div>
-        </div>
-
-        {/* Format Selection Cards */}
-        <div className="flex flex-col gap-2.5">
-          <span className="text-xs font-semibold text-navy-deepest dark:text-white">
-            Pilih Format Berkas:
-          </span>
-
-          {/* Option 1: PDF (Active & Downloadable) */}
-          <div
-            onClick={() => !isExporting && setSelectedFormat('pdf')}
-            className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex items-start gap-3.5 ${
-              selectedFormat === 'pdf'
-                ? 'border-rose-500 bg-rose-50/40 dark:bg-rose-950/20 shadow-xs'
-                : 'border-blue-pale/50 dark:border-white/10 hover:border-rose-400/50'
-            }`}
-          >
-            <div className="w-9 h-9 rounded-xl bg-rose-100 dark:bg-rose-900/50 text-rose-700 dark:text-rose-300 flex items-center justify-center shrink-0 mt-0.5">
-              <FileText className="w-5 h-5" aria-hidden="true" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-navy-deepest dark:text-white">
-                  Dokumen PDF Resmi (.pdf)
-                </span>
-                <span className="text-[10px] bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded-full font-bold">
-                  Siap Unduh
-                </span>
-              </div>
-              <p className="text-[11px] text-muted dark:text-[#8FA4BA] mt-0.5 leading-relaxed">
-                Dokumen rekapitulasi administratif landscape A4 resmi dengan penomoran halaman otomatis, header tabel berulang, dan ringkasan filter aktif.
-              </p>
-            </div>
-          </div>
-
-          {/* Option 2: Excel (.xlsx) (Active & Downloadable) */}
-          <div
-            onClick={() => !isExporting && setSelectedFormat('xlsx')}
-            className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex items-start gap-3.5 ${
-              selectedFormat === 'xlsx'
-                ? 'border-emerald-500 bg-emerald-50/40 dark:bg-emerald-950/20 shadow-xs'
-                : 'border-blue-pale/50 dark:border-white/10 hover:border-emerald-400/50'
-            }`}
-          >
-            <div className="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0 mt-0.5">
-              <FileSpreadsheet className="w-5 h-5" aria-hidden="true" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-navy-deepest dark:text-white">
-                  Microsoft Excel (.xlsx)
-                </span>
-                <span className="text-[10px] bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded-full font-bold">
-                  Siap Unduh
-                </span>
-              </div>
-              <p className="text-[11px] text-muted dark:text-[#8FA4BA] mt-0.5 leading-relaxed">
-                Format spreadsheet resmi OpenXML dengan 20 kolom terstruktur, styling header, dan kompatibel langsung dengan Microsoft Excel, Google Sheets, dan Numbers.
-              </p>
-            </div>
-          </div>
-
-          {/* Option 3: CSV (Active & Downloadable) */}
-          <div
-            onClick={() => !isExporting && setSelectedFormat('csv')}
-            className={`p-3.5 rounded-2xl border transition-all cursor-pointer flex items-start gap-3.5 ${
-              selectedFormat === 'csv'
-                ? 'border-navy-primary bg-blue-pale/20 dark:bg-white/5 dark:border-blue-pale shadow-xs'
-                : 'border-blue-pale/50 dark:border-white/10 hover:border-blue-medium/50'
-            }`}
-          >
-            <div className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 mt-0.5">
-              <FileText className="w-5 h-5" aria-hidden="true" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-navy-deepest dark:text-white">
-                  CSV (Comma-Separated Values)
-                </span>
-                <span className="text-[10px] bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 px-2 py-0.5 rounded-full font-bold">
-                  Siap Unduh
-                </span>
-              </div>
-              <p className="text-[11px] text-muted dark:text-[#8FA4BA] mt-0.5 leading-relaxed">
-                Format teks tabular standar UTF-8 dengan sanitasi formula injection, cocok untuk pengolahan data analitik, Python, R, atau sistem basis data.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Active Filters Summary Box */}
-        <div className="bg-canvas dark:bg-white/5 border border-blue-pale/40 dark:border-white/10 rounded-2xl p-3.5 flex flex-col gap-2">
-          <div className="flex items-center gap-2 text-xs font-semibold text-navy-deepest dark:text-white">
-            <Info className="w-4 h-4 text-blue-medium shrink-0" aria-hidden="true" />
-            <span>Cakupan Ekspor Data:</span>
-          </div>
-          {activeFilterEntries.length > 0 ? (
-            <div className="flex flex-wrap gap-1.5 pt-0.5">
-              {activeFilterEntries.map((item, idx) => (
-                <span
-                  key={idx}
-                  className="text-[11px] bg-white dark:bg-[#0D1A2D] text-navy-deepest dark:text-white border border-blue-pale/60 dark:border-white/10 px-2 py-0.5 rounded-md font-medium"
+      <div className="px-5 pb-5 pt-4 sm:px-6">
+        <fieldset disabled={isExporting} className="min-w-0">
+          <legend className="mb-2.5 text-sm font-medium">Format berkas</legend>
+          <div className="grid gap-2">
+            {formatOptions.map((value) => {
+              const { label, description, icon: Icon, iconColor } = formats[value];
+              const descriptionId = `${radioName}-${value}`;
+              return (
+                <label
+                  key={value}
+                  className="flex min-h-15 cursor-pointer items-center gap-3 rounded-control border border-gray-200 px-3 py-2 transition-colors hover:bg-canvas has-checked:border-blue-medium has-checked:bg-blue-pale/20 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-blue-medium dark:has-checked:border-blue-supporting dark:has-checked:bg-white/10"
                 >
-                  <strong className="text-navy-primary dark:text-blue-pale">{item.label}:</strong> {item.value}
-                </span>
-              ))}
-            </div>
-          ) : (
-            <p className="text-[11px] text-muted dark:text-[#8FA4BA] leading-relaxed">
-              Mengekspor seluruh data laporan sesuai kewenangan akun Anda tanpa pembatasan filter (maksimal 1.000 baris untuk PDF, 10.000 untuk Excel/CSV).
-            </p>
-          )}
-        </div>
+                  <Icon className={`size-5 shrink-0 ${iconColor}`} aria-hidden="true" />
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="text-sm font-semibold">{label}</span>
+                    <span id={descriptionId} className="text-xs text-muted">{description}</span>
+                  </span>
+                  <input
+                    type="radio"
+                    name={radioName}
+                    value={value}
+                    aria-label={label}
+                    aria-describedby={descriptionId}
+                    checked={selectedFormat === value}
+                    onChange={() => {
+                      setSelectedFormat(value);
+                      setExportError(null);
+                      setDownloadStarted(false);
+                    }}
+                    className="size-4 shrink-0 accent-navy-primary dark:accent-blue-pale"
+                  />
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
 
-        {/* Feedback Messages */}
+        <p className="mt-4 text-xs leading-5 text-muted [overflow-wrap:anywhere]">
+          {filterSummary || 'Laporan sesuai akses akun'} · Maks. {format.limit} laporan
+        </p>
         {exportError && (
-          <div className="bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 rounded-2xl p-3.5 flex items-start gap-2.5 text-xs text-rose-800 dark:text-rose-300">
-            <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" aria-hidden="true" />
-            <div className="flex-1 leading-relaxed">
-              <strong className="block font-semibold">Gagal Mengunduh Berkas</strong>
-              <span>{exportError}</span>
-            </div>
-          </div>
+          <p role="alert" className="mt-3 flex items-start gap-2 text-sm text-red-700 dark:text-red-300">
+            <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            {exportError}
+          </p>
         )}
-
-        {exportSuccess && (
-          <div className="bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/50 rounded-2xl p-3.5 flex items-start gap-2.5 text-xs text-emerald-800 dark:text-emerald-300">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
-            <div className="flex-1 leading-relaxed">
-              <strong className="block font-semibold">Unduhan Selesai</strong>
-              <span>{exportSuccess}</span>
-            </div>
-          </div>
-        )}
-
-        {/* Actions Footer */}
-        <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-blue-pale/30 dark:border-white/10">
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={isExporting}
-            className="px-4 py-2 rounded-full text-xs font-semibold text-muted hover:text-navy-deepest dark:hover:text-white hover:bg-canvas dark:hover:bg-white/10 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            Tutup
-          </button>
-
-          <button
-            type="button"
-            onClick={handleDownload}
-            disabled={isExporting}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-semibold bg-navy-primary hover:bg-navy-deepest text-white shadow-xs transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed active:scale-95"
-          >
-            {isExporting ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
-                <span>Memproses Ekspor...</span>
-              </>
-            ) : (
-              <>
-                <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>
-                  {selectedFormat === 'pdf'
-                    ? 'Unduh Dokumen PDF (.pdf)'
-                    : selectedFormat === 'xlsx'
-                      ? 'Unduh File Excel (.xlsx)'
-                      : 'Unduh File CSV'}
-                </span>
-              </>
-            )}
-          </button>
-        </div>
+        <p role="status" className="flex items-center gap-2 text-sm text-emerald-700 not-empty:mt-3 dark:text-emerald-300">
+          {downloadStarted && (
+            <>
+              <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
+              Unduhan dimulai.
+            </>
+          )}
+        </p>
       </div>
-    </div>
+
+      <footer className="sticky bottom-0 flex justify-end border-t border-gray-200 bg-white px-5 py-3.5 sm:px-6">
+        <button
+          type="button"
+          onClick={handleDownload}
+          aria-disabled={isExporting}
+          className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full bg-navy-primary px-5 text-sm font-semibold text-white transition-colors hover:bg-[#09366D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-medium aria-disabled:cursor-wait aria-disabled:opacity-70 dark:bg-blue-pale dark:text-[#021024] dark:hover:bg-[#D8F0FF]"
+        >
+          {isExporting ? (
+            <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+          ) : (
+            <Download className="size-4" aria-hidden="true" />
+          )}
+          {isExporting ? 'Menyiapkan berkas…' : `Unduh ${format.label}`}
+        </button>
+      </footer>
+    </dialog>,
+    document.body,
   );
 }
-
-export default ReportExportModal;

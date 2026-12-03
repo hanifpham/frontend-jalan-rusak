@@ -169,11 +169,11 @@ export function TopNavbar({ onMenuToggle, onRequestLogout }: TopNavbarProps): Re
   return (
     <>
       <header
-      className="bg-white dark:bg-[#0D1A2D] border border-blue-pale/40 dark:border-white/10 shadow-sm flex items-center justify-between px-6 sm:px-8 md:px-12 h-22 sticky top-6 z-40 rounded-full mx-auto mt-6 w-[95%]"
+      className="bg-white dark:bg-[#0D1A2D] border border-blue-pale/40 dark:border-white/10 shadow-sm flex items-center justify-between px-6 max-[379px]:px-2 sm:px-8 md:px-12 h-22 rounded-full mx-auto w-[95%]"
       aria-label="Navigasi Utama Aplikasi"
     >
-      {/* Left: Mobile Toggle & Brand (Icon + ROADIS text) */}
-      <div className="flex items-center gap-2 md:gap-3">
+      {/* Left: Mobile Toggle & Brand Logo */}
+      <div className="flex items-center gap-2 max-[379px]:gap-1 md:gap-3">
         {onMenuToggle && (
           <button
             type="button"
@@ -187,17 +187,14 @@ export function TopNavbar({ onMenuToggle, onRequestLogout }: TopNavbarProps): Re
 
         <NavLink
           to="/"
-          className="flex items-center gap-2 group select-none"
+          className="flex items-center group select-none"
           title="Beranda ROADIS"
         >
           <img
-            src="/logo-roadis.jpg"
+            src="/Logo-ROADIS.png"
             alt="Logo ROADIS"
-            className="h-9 w-9 rounded-xl object-contain"
+            className="h-12 sm:h-14 max-[379px]:h-10 w-auto object-contain logo-navbar-adaptive"
           />
-          <span className="text-[26px] font-bold text-navy-deepest tracking-tight select-none leading-none">
-            ROADIS
-          </span>
         </NavLink>
       </div>
 
@@ -225,12 +222,12 @@ export function TopNavbar({ onMenuToggle, onRequestLogout }: TopNavbarProps): Re
       </nav>
 
       {/* Right: Search, Notifications, Avatar Profile */}
-      <div className="flex items-center gap-3 sm:gap-4 md:gap-5">
+      <div className="flex items-center gap-3 max-[379px]:gap-1 sm:gap-4 md:gap-5">
         {/* Search Button */}
         <button
           type="button"
           onClick={() => setIsSearchOpen(true)}
-          className="w-11 h-11 rounded-full bg-canvas dark:bg-[#07111F] flex items-center justify-center text-muted dark:text-[#AFC0D4] hover:bg-blue-pale/20 dark:hover:bg-white/5 hover:text-navy-deepest dark:hover:text-white hover:border-blue-pale/60 dark:hover:border-white/20 transition-colors border border-blue-pale/40 dark:border-white/10 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-medium"
+          className="w-11 h-11 max-[379px]:size-10 rounded-full bg-canvas dark:bg-[#07111F] flex items-center justify-center text-muted dark:text-[#AFC0D4] hover:bg-blue-pale/20 dark:hover:bg-white/5 hover:text-navy-deepest dark:hover:text-white hover:border-blue-pale/60 dark:hover:border-white/20 transition-colors border border-blue-pale/40 dark:border-white/10 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-medium"
           title="Cari (Ctrl+K)"
           aria-label="Pencarian Cepat"
         >
@@ -246,7 +243,7 @@ export function TopNavbar({ onMenuToggle, onRequestLogout }: TopNavbarProps): Re
               setProfileMenuOpen(false);
             }}
             className={cn(
-              "w-11 h-11 rounded-full bg-canvas dark:bg-[#07111F] flex items-center justify-center text-muted dark:text-[#AFC0D4] hover:bg-blue-pale/20 dark:hover:bg-white/5 hover:text-navy-deepest dark:hover:text-white hover:border-blue-pale/60 dark:hover:border-white/20 transition-colors relative border border-blue-pale/40 dark:border-white/10 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-medium",
+              "w-11 h-11 max-[379px]:size-10 rounded-full bg-canvas dark:bg-[#07111F] flex items-center justify-center text-muted dark:text-[#AFC0D4] hover:bg-blue-pale/20 dark:hover:bg-white/5 hover:text-navy-deepest dark:hover:text-white hover:border-blue-pale/60 dark:hover:border-white/20 transition-colors relative border border-blue-pale/40 dark:border-white/10 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-medium",
               notifOpen &&
                 "bg-blue-pale/20 dark:bg-white/10 text-navy-deepest dark:text-white border-blue-pale/60 dark:border-white/20",
             )}
@@ -290,7 +287,7 @@ export function TopNavbar({ onMenuToggle, onRequestLogout }: TopNavbarProps): Re
               setNotifOpen(false);
             }}
             className={cn(
-              "flex items-center gap-2 sm:gap-3 cursor-pointer p-1.5 pr-2.5 sm:pr-3 rounded-full transition-colors border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-medium group select-none",
+              "flex items-center gap-2 sm:gap-3 cursor-pointer p-1.5 pr-2.5 max-[379px]:p-1 sm:pr-3 rounded-full transition-colors border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-medium group select-none",
               profileMenuOpen
                 ? "bg-blue-pale/20 dark:bg-white/10 border-blue-pale/40 dark:border-white/20 text-navy-deepest dark:text-white"
                 : "hover:bg-blue-pale/20 dark:hover:bg-white/5 hover:text-navy-deepest dark:hover:text-white border-transparent hover:border-blue-pale/40 dark:hover:border-white/20",

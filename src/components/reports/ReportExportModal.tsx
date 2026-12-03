@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { apiClient } from '@/services/api/client';
+import { severityLabels } from '@/features/admin-pemdes/api/reportSeverity';
 
 const formats = {
   pdf: {
@@ -76,7 +77,7 @@ export function ReportExportModal({ onClose, filters }: ReportExportModalProps) 
 
   const filterSummary = [
     params.status && `Status ${String(params.status).replaceAll('_', ' ')}`,
-    params.severity && `Keparahan ${String(params.severity).replaceAll('_', ' ')}`,
+    params.severity && `Keparahan ${Object.entries(severityLabels).find(([value]) => value === params.severity)?.[1] ?? params.severity}`,
     params.jenis_jalan && `Jalan ${params.jenis_jalan}`,
     params.wilayah_id && `Wilayah #${params.wilayah_id}`,
     params.start_date || params.end_date

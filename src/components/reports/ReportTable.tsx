@@ -386,7 +386,7 @@ export function ReportTable({
 
                   {/* Column 4: KEPARAHAN */}
                   <td className={`${cellPy} px-4 text-center whitespace-nowrap`}>
-                    <SeverityBadge severity={report.severity || "belum_dinilai"} />
+                    <SeverityBadge severity={report.severity} verificationStatus={report.severityVerificationStatus} />
                   </td>
 
                   {/* Column 5: STATUS */}
@@ -398,7 +398,11 @@ export function ReportTable({
 
                   {/* Column 6: PRIORITAS */}
                   <td className={`${cellPy} px-4 text-center whitespace-nowrap`}>
-                    <PriorityBadge severity={report.severity} status={report.status} />
+                    <PriorityBadge
+                      severity={report.severity}
+                      status={report.status}
+                      verificationStatus={report.severityVerificationStatus}
+                    />
                   </td>
 
                   {/* Column 7: TANGGAL */}

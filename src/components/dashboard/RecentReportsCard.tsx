@@ -61,7 +61,7 @@ export function RecentReportsCard({
                 Laporan
               </th>
               <th scope="col" className="py-3 px-4">
-                Tingkat
+                Keparahan resmi
               </th>
               <th scope="col" className="py-3 px-4">
                 Status
@@ -169,7 +169,7 @@ export function RecentReportsCard({
 
                     {/* Column 2: Tingkat (Severity) */}
                     <td className="py-3.5 px-4 whitespace-nowrap">
-                      <SeverityBadge severity={report.severity || "belum_dinilai"} />
+                      <SeverityBadge severity={report.severity} verificationStatus={report.severityVerificationStatus} />
                     </td>
 
                     {/* Column 3: Status */}

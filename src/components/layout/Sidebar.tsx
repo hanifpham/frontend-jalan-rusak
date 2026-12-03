@@ -1,4 +1,5 @@
 import React from "react";
+import { createPortal } from "react-dom";
 import { NavLink, useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -68,11 +69,11 @@ export function Sidebar({
 
   const desktopContent = (
     <nav
-      className="hidden md:flex flex-col gap-4 w-18 shrink-0 sticky top-30 h-[calc(100vh-160px)] z-30"
+      className="fixed top-36 bottom-4 z-30 -ml-1 flex w-20 flex-col gap-4 overflow-y-auto overscroll-y-contain px-1 [scrollbar-width:none]"
       aria-label="Navigasi Samping"
     >
       {/* Top Main Navigation Pill Container */}
-      <div className="p-3 flex flex-col gap-4 items-center border border-blue-pale/40 dark:border-white/10 shadow-sm rounded-full bg-white dark:bg-[#0D1A2D]">
+      <div className="shrink-0 p-3 flex flex-col gap-4 items-center border border-blue-pale/40 dark:border-white/10 shadow-sm rounded-full bg-white dark:bg-[#0D1A2D]">
         {navItems.map((item) => {
           const IconComponent = iconRegistry[item.iconName] || LayoutDashboard;
 
@@ -98,7 +99,7 @@ export function Sidebar({
       </div>
 
       {/* Bottom Navigation Pill Container: Pengaturan & Keluar */}
-      <div className="mt-auto p-3 flex flex-col gap-4 items-center border border-blue-pale/40 dark:border-white/10 shadow-sm rounded-full bg-white dark:bg-[#0D1A2D]">
+      <div className="mt-auto shrink-0 p-3 flex flex-col gap-4 items-center border border-blue-pale/40 dark:border-white/10 shadow-sm rounded-full bg-white dark:bg-[#0D1A2D]">
         <NavLink
           to={settingsPath}
           title="Pengaturan"
@@ -128,7 +129,7 @@ export function Sidebar({
   );
 
   const mobileDrawerContent = (
-    <div className="flex flex-col h-full bg-white dark:bg-[#0D1A2D] rounded-3xl border border-blue-pale/50 dark:border-white/10 shadow-xl p-5">
+    <div className="flex flex-col h-full overflow-y-auto overscroll-y-contain bg-white dark:bg-[#0D1A2D] rounded-3xl border border-blue-pale/50 dark:border-white/10 shadow-xl p-5">
       <div className="flex items-center justify-between pb-3 mb-4 border-b border-gray-100 dark:border-white/10">
         <span className="font-bold text-sm text-navy-deepest">
           Menu Navigasi ROADIS
@@ -204,9 +205,10 @@ export function Sidebar({
 
   return (
     <>
-      {desktopContent}
+      {/* Keep the desktop column in the layout while its navigation stays fixed. */}
+      <div className="hidden w-18 shrink-0 md:block">{desktopContent}</div>
 
-      {isOpen && (
+      {isOpen && createPortal(
         <div
           className="fixed inset-0 z-50 md:hidden flex"
           role="dialog"
@@ -221,7 +223,8 @@ export function Sidebar({
           <div className="relative w-72 max-w-[80vw] h-full p-4 z-10">
             {mobileDrawerContent}
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );

@@ -1,20 +1,23 @@
 import React, { useState } from "react";
-import { FileText, ZoomIn, X, UserCheck, Shield } from "lucide-react";
+import {
+  FileText,
+  Maximize2,
+  Shield,
+  UserCheck,
+} from "lucide-react";
+import { ReportPhotoViewer } from "@/components/reports/ReportPhoto";
 import { type Report } from "@/types/domain";
-import { StatusBadge, SeverityBadge } from "@/components/ui/Badge";
+import { StatusBadge } from "@/components/ui/Badge";
 
 export interface ReportInformationCardProps {
   report: Report;
 }
 
-/**
- * Format ISO datetime into Indonesian locale: e.g. "24 Jun 2026 • 14:20 WIB"
- */
 function formatIndoDateTime(dateStr?: string): string {
-  if (!dateStr) return "—";
+  if (!dateStr) return "Belum tersedia";
   try {
     const d = new Date(dateStr);
-    if (isNaN(d.getTime())) return "—";
+    if (isNaN(d.getTime())) return "Belum tersedia";
     const dateFormatted = d.toLocaleDateString("id-ID", {
       day: "numeric",
       month: "short",
@@ -24,11 +27,26 @@ function formatIndoDateTime(dateStr?: string): string {
     const minutes = String(d.getMinutes()).padStart(2, "0");
     return `${dateFormatted} • ${hours}:${minutes} WIB`;
   } catch {
-    return "—";
+    return "Belum tersedia";
   }
 }
 
 function formatRoadAuthority(authority?: string): string {
+  switch ((authority || "").toLowerCase()) {
+    case "kabupaten":
+      return "Pemerintah Kabupaten (Dinas PUPR)";
+    case "desa":
+      return "Pemerintah Desa (Pemdes)";
+    case "provinsi":
+      return "Pemerintah Provinsi";
+    case "nasional":
+      return "Pemerintah Pusat (Kementerian PUPR)";
+    default:
+      return "Belum teridentifikasi";
+  }
+}
+
+function formatRoadType(authority?: string): string {
   switch ((authority || "").toLowerCase()) {
     case "kabupaten":
       return "Jalan Kabupaten";
@@ -39,7 +57,7 @@ function formatRoadAuthority(authority?: string): string {
     case "nasional":
       return "Jalan Nasional";
     default:
-      return "Tidak Teridentifikasi";
+      return "Belum teridentifikasi";
   }
 }
 
@@ -49,236 +67,215 @@ export function ReportInformationCard({
   const [isEvidenceModalOpen, setIsEvidenceModalOpen] = useState(false);
 
   const displayVillage = report.villageName
-    ? `Desa ${report.villageName.replace(/^Desa\s+/i, "")}`
-    : "—";
+    ? report.villageName.toLowerCase().startsWith("kabupaten") ||
+      report.villageName.toLowerCase().startsWith("desa")
+      ? report.villageName
+      : `Desa ${report.villageName.replace(/^Desa\s+/i, "")}`
+    : "Belum tersedia";
 
   return (
     <>
-      <div className="bg-white dark:bg-[#0D1A2D] rounded-card border border-blue-pale/40 dark:border-[rgba(193,232,255,0.12)] shadow-sm p-6 flex flex-col gap-4">
-        {/* Header: FileText Icon + Title & Created At Timestamp */}
-        <div className="flex items-center justify-between border-b border-gray-100 dark:border-white/10 pb-4">
-          <div className="flex items-center gap-2">
-            <FileText
-              className="w-5 h-5 text-navy-primary dark:text-blue-pale"
-              aria-hidden="true"
-            />
-            <h2 className="text-[17px] font-bold text-navy-deepest">
+      <section
+        aria-label="Informasi laporan"
+        className="rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#0D1A2D] shadow-[0_1px_3px_rgba(2,16,36,0.04),0_4px_16px_rgba(2,16,36,0.03)] dark:shadow-black/20 p-4 sm:p-5 flex flex-col gap-3.5"
+      >
+        {/* Single-line Crisp Card Header */}
+        <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-white/10">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="grid size-7 place-items-center rounded-lg bg-navy-primary/8 dark:bg-blue-pale/12 text-navy-primary dark:text-blue-pale shrink-0">
+              <FileText className="w-4 h-4" aria-hidden="true" />
+            </span>
+            <h2 className="text-sm sm:text-[15px] font-bold text-navy-deepest truncate">
               Informasi Laporan
             </h2>
           </div>
 
-          <span className="text-[11px] text-muted dark:text-[#8FA4BA] font-medium">
-            Dibuat: {formatIndoDateTime(report.createdAt)}
+          <span className="font-mono text-[11px] font-bold text-navy-primary dark:text-blue-pale bg-canvas dark:bg-white/5 border border-slate-200/70 dark:border-white/10 px-2.5 py-0.5 rounded-full">
+            #{report.id}
           </span>
         </div>
 
-        {/* Report Title & Citizen Description Bubble */}
-        <div className="flex flex-col gap-3">
-          <h3 className="text-[16px] font-bold text-navy-deepest leading-snug">
-            {report.title}
+        {/* Group 1: Informasi Utama */}
+        <div className="space-y-2.5">
+          <h3 className="text-[10px] font-bold uppercase tracking-wider text-muted dark:text-[#8FA4BA]">
+            Informasi Utama
           </h3>
 
-          {report.description ? (
-            <p className="text-[13px] text-muted dark:text-[#AFC0D4] leading-relaxed bg-canvas/70 dark:bg-[#12233A] p-3.5 rounded-xl border border-blue-pale/30 dark:border-white/10 italic">
-              &ldquo;{report.description}&rdquo;
+          <div className="border-l-2 border-navy-primary/35 dark:border-blue-pale/40 pl-3 py-0.5 space-y-1">
+            <p className="text-xs sm:text-[13px] font-bold text-navy-deepest leading-snug">
+              {report.title}
             </p>
-          ) : (
-            <p className="text-[12px] text-muted/80 dark:text-[#8FA4BA] bg-canvas/50 dark:bg-[#12233A] p-3 rounded-xl border border-blue-pale/20 dark:border-white/10 italic">
-              Tidak ada deskripsi tambahan dari pelapor.
+            <p className="text-xs leading-relaxed text-slate-600 dark:text-[#AFC0D4]">
+              {report.description
+                ? report.description
+                : "Tidak ada deskripsi tambahan dari pelapor."}
             </p>
-          )}
-        </div>
-
-        {/* Section 1: Data Laporan Awal Warga */}
-        <div className="pt-2">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-muted dark:text-[#8FA4BA] pb-2 border-b border-gray-100 dark:border-white/10">
-            Data Laporan Awal
           </div>
-          <div className="grid grid-cols-1 divide-y divide-gray-100 dark:divide-white/10 text-[13px]">
-            {/* ID Laporan */}
-            <div className="py-2.5 flex items-center justify-between">
-              <span className="text-muted dark:text-[#8FA4BA] font-medium">
-                ID Laporan
-              </span>
-              <span className="font-mono font-bold text-navy-primary dark:text-blue-pale bg-canvas dark:bg-[#12233A] px-2.5 py-0.5 rounded-full text-[12px] border border-blue-pale/40 dark:border-white/10">
-                #{report.id}
-              </span>
-            </div>
 
-            {/* Pelapor */}
-            <div className="py-2.5 flex items-center justify-between">
-              <span className="text-muted dark:text-[#8FA4BA] font-medium">
+          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 pt-1 text-xs">
+            <div className="min-w-0">
+              <dt className="text-[11px] font-medium text-muted dark:text-[#8FA4BA]">
                 Pelapor
-              </span>
-              <span className="font-semibold text-navy-deepest truncate max-w-50 text-right">
-                {report.reporterName || "—"}
-              </span>
+              </dt>
+              <dd className="mt-0.5 font-semibold text-navy-deepest truncate">
+                {report.reporterName || "Belum tersedia"}
+              </dd>
+              {report.reporterEmail && (
+                <dd className="text-[11px] text-muted dark:text-[#8FA4BA] truncate">
+                  {report.reporterEmail}
+                </dd>
+              )}
             </div>
 
-            {/* Wilayah Administrasi */}
-            <div className="py-2.5 flex items-center justify-between">
-              <span className="text-muted dark:text-[#8FA4BA] font-medium">
-                Wilayah Administrasi
-              </span>
-              <span className="font-semibold text-navy-deepest text-right">
+            <div className="min-w-0">
+              <dt className="text-[11px] font-medium text-muted dark:text-[#8FA4BA]">
+                Tanggal Dibuat
+              </dt>
+              <dd className="mt-0.5 font-semibold text-navy-deepest tabular-nums">
+                {formatIndoDateTime(report.createdAt)}
+              </dd>
+              {report.updatedAt && (
+                <dd className="text-[11px] text-muted dark:text-[#8FA4BA] tabular-nums">
+                  Diperbarui {formatIndoDateTime(report.updatedAt)}
+                </dd>
+              )}
+            </div>
+          </dl>
+        </div>
+
+        {/* Group 2: Informasi Administratif */}
+        <div className="space-y-2.5 border-t border-slate-100 dark:border-white/10 pt-3">
+          <h3 className="text-[10px] font-bold uppercase tracking-wider text-muted dark:text-[#8FA4BA]">
+            Informasi Administratif
+          </h3>
+
+          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2.5 text-xs">
+            <div className="min-w-0">
+              <dt className="text-[11px] font-medium text-muted dark:text-[#8FA4BA]">
+                Wilayah
+              </dt>
+              <dd className="mt-0.5 font-semibold text-navy-deepest truncate">
                 {displayVillage}
-              </span>
+              </dd>
             </div>
 
-            {/* Kewenangan Jalan */}
-            <div className="py-2.5 flex items-center justify-between">
-              <span className="text-muted dark:text-[#8FA4BA] font-medium">
+            <div className="min-w-0">
+              <dt className="text-[11px] font-medium text-muted dark:text-[#8FA4BA]">
+                Jenis Jalan
+              </dt>
+              <dd className="mt-0.5 font-semibold text-navy-deepest truncate">
+                {formatRoadType(report.roadAuthority)}
+              </dd>
+            </div>
+
+            <div className="min-w-0">
+              <dt className="text-[11px] font-medium text-muted dark:text-[#8FA4BA]">
                 Kewenangan Jalan
-              </span>
-              <span className="font-semibold text-navy-deepest">
+              </dt>
+              <dd className="mt-0.5 font-semibold text-navy-deepest truncate">
                 {formatRoadAuthority(report.roadAuthority)}
-              </span>
+              </dd>
             </div>
 
-            {/* Jenis Kerusakan Dilaporkan */}
-            <div className="py-2.5 flex items-center justify-between">
-              <span className="text-muted dark:text-[#8FA4BA] font-medium">
+            <div className="min-w-0">
+              <dt className="text-[11px] font-medium text-muted dark:text-[#8FA4BA]">
                 Jenis Kerusakan
-              </span>
-              <span className="font-semibold text-navy-deepest truncate max-w-50 text-right">
-                {report.damageType || "—"}
-              </span>
+              </dt>
+              <dd className="mt-0.5 font-semibold text-navy-deepest truncate">
+                {report.damageType || "Belum tersedia"}
+              </dd>
             </div>
-          </div>
-        </div>
 
-        {/* Section 2: Status & Tindak Lanjut Operasional */}
-        <div className="pt-2">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-muted dark:text-[#8FA4BA] pb-2 border-b border-gray-100 dark:border-white/10 flex items-center justify-between">
-            <span>Status &amp; Tindak Lanjut</span>
-            <span className="text-[11px] normal-case text-muted font-normal">
-              Diperbarui: {formatIndoDateTime(report.updatedAt)}
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 divide-y divide-gray-100 dark:divide-white/10 text-[13px]">
-            {/* Status Penanganan */}
-            <div className="py-2.5 flex items-center justify-between">
-              <span className="text-muted dark:text-[#8FA4BA] font-medium">
+            <div className="min-w-0">
+              <dt className="text-[11px] font-medium text-muted dark:text-[#8FA4BA]">
                 Status Terkini
-              </span>
-              <StatusBadge status={report.status} />
+              </dt>
+              <dd className="mt-1">
+                <StatusBadge
+                  status={report.status}
+                  className="py-0.5 px-2.5 text-[11px]"
+                />
+              </dd>
             </div>
 
-            {/* Tingkat Keparahan Resmi Admin */}
-            <div className="py-2.5 flex items-center justify-between">
-              <span className="text-muted dark:text-[#8FA4BA] font-medium">
-                Tingkat Keparahan Resmi
-              </span>
-              <SeverityBadge severity={report.severity || "belum_dinilai"} />
+            <div className="min-w-0">
+              <dt className="text-[11px] font-medium text-muted dark:text-[#8FA4BA] flex items-center gap-1">
+                <UserCheck
+                  className="w-3 h-3 text-blue-medium shrink-0"
+                  aria-hidden="true"
+                />
+                <span>Petugas Ditugaskan</span>
+              </dt>
+              <dd className="mt-0.5 font-semibold text-navy-deepest truncate">
+                {report.assignedTo || "Belum ditugaskan"}
+              </dd>
             </div>
-
-            {/* Pihak yang Ditugaskan */}
-            <div className="py-2.5 flex items-center justify-between">
-              <span className="text-muted dark:text-[#8FA4BA] font-medium flex items-center gap-1.5">
-                <UserCheck className="w-3.5 h-3.5 text-navy-primary dark:text-blue-pale" />
-                <span>Pihak Ditugaskan</span>
-              </span>
-              <span className="font-semibold text-navy-deepest truncate max-w-52 text-right">
-                {report.assignedTo || "— (Belum Ditugaskan)"}
-              </span>
-            </div>
-          </div>
+          </dl>
         </div>
 
-        {/* Catatan Admin / Alasan Penolakan (khususnya status ditolak / proses / selesai) */}
+        {/* Handling Note (if present) */}
         {report.handlingNote && (
-          <div className="flex flex-col gap-1.5 p-3.5 rounded-xl border border-blue-pale/40 dark:border-white/10 bg-canvas/60 dark:bg-[#12233A]">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-muted dark:text-[#8FA4BA] flex items-center gap-1.5">
-              <Shield className="w-3.5 h-3.5 text-navy-primary dark:text-blue-pale" />
+          <div className="rounded-xl bg-canvas/75 dark:bg-white/4 px-3 py-2.5 space-y-1 border border-slate-200/60 dark:border-white/8">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-muted dark:text-[#8FA4BA] flex items-center gap-1.5">
+              <Shield
+                className="w-3 h-3 text-navy-primary dark:text-blue-pale"
+                aria-hidden="true"
+              />
               <span>
                 {report.status.toLowerCase() === "ditolak"
                   ? "Alasan Penolakan Laporan"
-                  : "Catatan Penanganan Petugas"}
+                  : "Catatan Penanganan Terkini"}
               </span>
             </span>
-            <p className="text-[13px] text-navy-deepest dark:text-[#AFC0D4] leading-relaxed">
+            <p className="text-xs text-navy-deepest dark:text-[#AFC0D4] leading-relaxed">
               {report.handlingNote}
             </p>
           </div>
         )}
 
-        {/* Foto Bukti Penanganan (terutama relevan untuk status selesai) */}
+        {/* Repair Evidence Photo (if present) */}
         {report.repairEvidenceUrl && (
-          <div className="flex flex-col gap-2 p-3.5 rounded-xl border border-emerald-500/30 dark:border-emerald-900/40 bg-emerald-50/30 dark:bg-emerald-950/20">
-            <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-status-selesai flex items-center gap-1.5">
-                <span>Foto Bukti Penyelesaian</span>
+          <div className="flex flex-col gap-2 rounded-xl border border-emerald-500/25 dark:border-emerald-900/40 bg-emerald-50/35 dark:bg-emerald-950/20 p-2.5">
+            <div className="flex items-center justify-between gap-2 px-0.5">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-status-selesai">
+                Foto Bukti Perbaikan
               </span>
               <button
                 type="button"
                 onClick={() => setIsEvidenceModalOpen(true)}
+                aria-haspopup="dialog"
                 className="inline-flex items-center gap-1 text-[11px] font-semibold text-status-selesai hover:underline cursor-pointer"
               >
-                <ZoomIn className="w-3.5 h-3.5" />
+                <Maximize2 className="w-3 h-3" aria-hidden="true" />
                 <span>Perbesar</span>
               </button>
             </div>
-            <div
+            <button
+              type="button"
               onClick={() => setIsEvidenceModalOpen(true)}
-              className="relative cursor-pointer group rounded-lg overflow-hidden border border-emerald-500/20 shadow-xs"
+              className="relative w-full h-36 cursor-zoom-in group rounded-lg overflow-hidden bg-slate-950 border border-emerald-500/20 flex items-center justify-center"
+              aria-label="Perbesar foto bukti perbaikan"
             >
               <img
                 src={report.repairEvidenceUrl}
                 alt="Bukti penanganan jalan"
-                className="w-full max-h-56 object-cover group-hover:scale-102 transition-transform duration-300"
+                className="h-full w-full object-contain transition-transform duration-300 group-hover:scale-102"
                 loading="lazy"
               />
-              <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs font-semibold gap-1.5">
-                <ZoomIn className="w-4 h-4" />
-                <span>Klik untuk memperbesar</span>
-              </div>
-            </div>
+            </button>
           </div>
         )}
-      </div>
+      </section>
 
-      {/* Lightbox Modal for Resolution Proof Photo */}
       {isEvidenceModalOpen && report.repairEvidenceUrl && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-navy-deepest/80 backdrop-blur-xs animate-in fade-in duration-200"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Foto Bukti Penanganan"
-        >
-          <div
-            className="fixed inset-0"
-            onClick={() => setIsEvidenceModalOpen(false)}
-            aria-hidden="true"
-          />
-          <div className="relative max-w-3xl w-full max-h-[90vh] bg-white dark:bg-[#0D1A2D] rounded-3xl overflow-hidden shadow-2xl z-10 flex flex-col border border-emerald-500/30">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 dark:border-white/10">
-              <div>
-                <h3 className="text-base font-bold text-navy-deepest">
-                  Foto Bukti Penyelesaian Penanganan
-                </h3>
-                <p className="text-xs text-muted dark:text-[#8FA4BA]">
-                  Bukti resmi penanganan kerusakan jalan oleh petugas
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsEvidenceModalOpen(false)}
-                className="w-9 h-9 rounded-full bg-canvas dark:bg-[#12233A] hover:bg-gray-200 text-navy-deepest flex items-center justify-center transition-colors cursor-pointer"
-                aria-label="Tutup"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="flex-1 overflow-auto bg-slate-950 flex items-center justify-center p-2">
-              <img
-                src={report.repairEvidenceUrl}
-                alt="Bukti penanganan resolusi penuh"
-                className="max-h-[75vh] w-auto object-contain rounded-xl"
-              />
-            </div>
-          </div>
-        </div>
+        <ReportPhotoViewer
+          key={report.repairEvidenceUrl}
+          src={report.repairEvidenceUrl}
+          title="Foto Bukti Penyelesaian Penanganan"
+          subtitle="Bukti resmi penanganan kerusakan jalan oleh petugas"
+          alt="Bukti penanganan resolusi penuh"
+          onClose={() => setIsEvidenceModalOpen(false)}
+        />
       )}
     </>
   );

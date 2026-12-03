@@ -166,40 +166,38 @@ export function LoginPage(): React.JSX.Element {
     <main className="min-h-screen bg-canvas flex flex-col justify-center items-center p-4 sm:p-6">
       {isRedirecting && (
         <div
-          className="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-gradient-to-br from-[#0077B6] via-[#005F8D] to-[#023E8A] text-white"
+          className="fixed inset-0 z-9999 flex flex-col items-center justify-center bg-linear-to-br from-[#0077B6] via-[#005F8D] to-[#023E8A] text-white"
           aria-live="polite"
         >
           <div className="relative flex items-center justify-center">
-            <div className="absolute h-28 w-28 rounded-3xl bg-white/15 blur-xl animate-pulse" />
-            <div className="relative flex h-24 w-24 items-center justify-center rounded-3xl bg-white p-2.5 shadow-2xl ring-4 ring-white/25">
-              <img
-                src="/logo-roadis.jpg"
-                alt="Logo ROADIS"
-                className="h-full w-full rounded-2xl object-contain"
-              />
-            </div>
+            <div className="pointer-events-none absolute h-28 w-64 rounded-full bg-sky-200/25 blur-3xl animate-logo-aura" />
+            <img
+              src="/Logo-ROADIS.png"
+              alt="Logo ROADIS"
+              className="relative h-28 sm:h-32 w-auto object-contain animate-logo-splash logo-brand-shadow"
+            />
           </div>
-          <h2 className="mt-6 text-xl font-extrabold tracking-wider">ROADIS</h2>
-          <p className="mt-1 text-xs font-medium text-white/80">
+          <p className="mt-3 text-xs sm:text-sm font-medium tracking-wide text-white/85">
             Berhasil Masuk! Memuat Dashboard...
           </p>
-          <div className="mt-5 h-1 w-36 overflow-hidden rounded-full bg-white/20">
-            <div className="h-full w-1/2 animate-pulse rounded-full bg-white" />
+          <div className="mt-5 h-1.5 w-40 overflow-hidden rounded-full bg-white/20">
+            <div className="h-full w-2/5 rounded-full bg-linear-to-r from-sky-200 via-white to-sky-200 animate-loading-sweep" />
           </div>
         </div>
       )}
 
       <div className="w-full max-w-4xl rounded-[28px] md:rounded-[34px] bg-white shadow-2xl border border-slate-200/70 overflow-hidden grid grid-cols-1 md:grid-cols-2 animate-page-enter">
         {/* Mobile Brand Header */}
-        <div className="md:hidden bg-gradient-to-br from-[#0077B6] via-[#005F8D] to-[#023E8A] text-white px-6 py-7 rounded-b-[36px] text-center">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-white p-2 mb-3 shadow-lg">
+        <div className="md:hidden bg-linear-to-br from-[#0077B6] via-[#005F8D] to-[#023E8A] text-white px-6 py-7 rounded-b-[36px] text-center">
+          <div className="relative mx-auto mb-2 inline-flex items-center justify-center">
+            <div className="pointer-events-none absolute h-20 w-44 rounded-full bg-sky-200/20 blur-2xl animate-logo-aura" />
             <img
-              src="/logo-roadis.jpg"
+              src="/Logo-ROADIS.png"
               alt="Logo ROADIS"
-              className="w-full h-full object-contain rounded-xl"
+              className="relative h-20 w-auto object-contain animate-logo-float logo-brand-shadow"
             />
           </div>
-          <h1 className="text-xl font-extrabold tracking-tight">ROADIS Indramayu</h1>
+          <h1 className="text-lg font-extrabold tracking-tight">Kabupaten Indramayu</h1>
           <p className="mt-1 text-xs text-white/80">
             Portal Administrasi & Pemantauan Jalan
           </p>
@@ -273,18 +271,19 @@ export function LoginPage(): React.JSX.Element {
         </div>
 
         {/* Right: Curved Brand Panel (Desktop) */}
-        <div className="hidden md:flex flex-col items-center justify-center text-center p-10 bg-gradient-to-br from-[#0077B6] via-[#005F8D] to-[#023E8A] text-white rounded-l-[110px] relative overflow-hidden">
-          <div className="inline-flex items-center justify-center w-24 h-24 rounded-3xl bg-white p-3 mb-5 shadow-2xl ring-4 ring-white/20">
+        <div className="hidden md:flex flex-col items-center justify-center text-center p-10 bg-linear-to-br from-[#0077B6] via-[#005F8D] to-[#023E8A] text-white rounded-l-[110px] relative overflow-hidden">
+          <div className="relative mb-3 inline-flex items-center justify-center">
+            <div className="pointer-events-none absolute h-28 w-60 rounded-full bg-sky-200/20 blur-3xl animate-logo-aura" />
             <img
-              src="/logo-roadis.jpg"
+              src="/Logo-ROADIS.png"
               alt="Logo ROADIS"
-              className="w-full h-full object-contain rounded-2xl"
+              className="relative h-28 w-auto object-contain animate-logo-float logo-brand-shadow"
             />
           </div>
-          <h1 className="text-2xl font-extrabold tracking-tight">
-            ROADIS Indramayu
+          <h1 className="text-xl font-extrabold tracking-tight">
+            Kabupaten Indramayu
           </h1>
-          <p className="mt-2.5 text-sm leading-relaxed text-white/85 max-w-xs">
+          <p className="mt-2 text-sm leading-relaxed text-white/85 max-w-xs">
             Portal Administrasi & Pemantauan Kerusakan Jalan Kabupaten Indramayu.
           </p>
         </div>

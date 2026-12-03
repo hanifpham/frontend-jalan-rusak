@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests",
+    "test:severity": "node --test tests/severity.test.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.67.2",

@@ -4,5 +4,6 @@ export * from "./ConversationItem";
 export * from "./ChatHeader";
 export * from "./ReportContextBar";
 export * from "./ChatThread";
+export * from "./ChatReplyPanel";
 export * from "./MessageComposer";
 export * from "./chatDateUtils";

@@ -74,7 +74,7 @@ export function ConversationItem({
         }
       }}
       className={cn(
-        "w-full text-left rounded-2xl p-3 cursor-pointer transition-all duration-150 select-none outline-none focus-visible:ring-2 focus-visible:ring-blue-medium",
+        "w-full text-left rounded-2xl p-3 cursor-pointer transition-all duration-150 select-none [content-visibility:auto] [contain-intrinsic-block-size:auto_5rem] outline-none focus-visible:ring-2 focus-visible:ring-blue-medium",
         isActive
           ? "bg-[#EFF4FF] dark:bg-[#5483B3]/20 border border-[#d0e4ff] dark:border-[#5483B3]/40 shadow-xs"
           : "hover:bg-slate-50 dark:hover:bg-white/5 border border-transparent",
@@ -85,7 +85,7 @@ export function ConversationItem({
         {/* Citizen Avatar with Initials or Photo */}
         <div
           className={cn(
-            "w-9 h-9 rounded-full font-bold text-xs flex items-center justify-center shrink-0 relative shadow-xs",
+            "w-9 h-9 rounded-full font-bold text-xs flex items-center justify-center shrink-0 shadow-xs",
             isActive
               ? "bg-navy-primary text-white"
               : "bg-blue-medium text-white",
@@ -96,17 +96,12 @@ export function ConversationItem({
             <img
               src={conversation.profile_photo}
               alt={conversation.nama_warga}
+              loading="lazy"
+              decoding="async"
               className="w-full h-full rounded-full object-cover"
             />
           ) : (
             <span>{initials}</span>
-          )}
-          {/* Waiting for response indicator dot */}
-          {conversation.menunggu_balasan_admin && (
-            <span
-              className="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full ring-2 ring-white dark:ring-[#0D1A2D] bg-amber-500"
-              title="Menunggu balasan admin"
-            />
           )}
         </div>
 
@@ -114,10 +109,10 @@ export function ConversationItem({
         <div className="flex-1 min-w-0">
           {/* Baris 1: [Nama Warga] ... [Waktu] */}
           <div className="flex items-center justify-between mb-0.5 gap-1.5">
-            <span className="text-xs font-bold text-navy-deepest truncate">
+            <span className="min-w-0 truncate text-xs font-bold text-navy-deepest">
               {conversation.nama_warga || "Warga Pelapor"}
             </span>
-            <span className="text-[10px] font-medium text-slate-500 dark:text-[#8FA4BA] shrink-0">
+            <span className="shrink-0 whitespace-nowrap text-[10px] font-medium text-slate-500 dark:text-[#8FA4BA]">
               {formattedTime}
             </span>
           </div>
@@ -129,29 +124,23 @@ export function ConversationItem({
             </span>
             <span
               className={cn(
-                "text-[9px] px-1.5 py-0.5 rounded font-semibold border",
+                "whitespace-nowrap rounded border px-1.5 py-0.5 text-[9px] font-semibold",
                 statusBadgeClass,
               )}
             >
               {statusLabel}
             </span>
-          </div>
-
-          {/* Baris 3: [Preview pesan terakhir] ... [Perlu respon badge] */}
-          <div className="flex items-center justify-between gap-1">
-            <p className="text-xs text-slate-600 dark:text-[#AFC0D4] truncate leading-snug">
-              {previewText}
-            </p>
             {conversation.menunggu_balasan_admin && (
-              <span
-                className="bg-red-600 text-white text-[10px] w-4 h-4 rounded-full flex items-center justify-center font-bold shrink-0 ml-1 select-none shadow-2xs"
-                title="Perlu balasan admin"
-                aria-label="1 pesan menunggu respon"
-              >
-                1
+              <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold leading-4 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+                <span className="size-1.5 shrink-0 rounded-full bg-amber-500" aria-hidden="true" />
+                Perlu balasan
               </span>
             )}
           </div>
+
+          <p className="truncate text-xs leading-snug text-slate-600 dark:text-[#AFC0D4]">
+            {previewText}
+          </p>
         </div>
       </div>
     </div>

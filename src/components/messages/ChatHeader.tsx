@@ -172,9 +172,9 @@ export function ChatHeader({
   }
 
   return (
-    <div className="relative pb-3 border-b border-slate-100 dark:border-white/10 flex items-center justify-between gap-3 shrink-0">
+    <div className="relative pb-3 border-b border-slate-100 dark:border-white/10 flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-2">
       {/* Left: Avatar, Citizen Name & Report ID */}
-      <div className="flex items-center gap-3 min-w-0">
+      <div className="flex min-w-0 flex-[1_1_11rem] items-center gap-2 sm:gap-3">
         {onBackToList && (
           <button
             type="button"
@@ -187,7 +187,7 @@ export function ChatHeader({
         )}
 
         <div
-          className="w-10 h-10 rounded-full bg-navy-primary text-white font-bold flex items-center justify-center text-sm shrink-0 shadow-xs relative select-none"
+          className="size-9 sm:size-10 rounded-full bg-navy-primary text-white font-bold flex items-center justify-center text-sm shrink-0 shadow-xs relative select-none"
           aria-hidden="true"
         >
           {profilePhoto ? (
@@ -203,18 +203,18 @@ export function ChatHeader({
 
         <div className="min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="font-bold text-base text-navy-deepest truncate">
+            <span className="min-w-0 truncate font-bold text-base text-navy-deepest">
               {citizenName || "Warga Pelapor"}
             </span>
-            <span className="bg-slate-100 dark:bg-[#12233A] text-slate-600 dark:text-[#AFC0D4] text-[11px] font-medium px-2 py-0.5 rounded-full select-none">
+            <span className="bg-slate-100 dark:bg-[#12233A] text-slate-600 dark:text-[#AFC0D4] text-[11px] font-medium px-2 py-0.5 shrink-0 whitespace-nowrap rounded-full select-none">
               {formattedId}
             </span>
           </div>
 
-          <p className="text-xs text-[#6B7A90] dark:text-[#8FA4BA] mt-0.5 flex items-center gap-1.5 truncate">
-            <span>Warga Pelapor</span>
-            <span>•</span>
-            <span>
+          <p className="text-xs text-[#6B7A90] dark:text-[#8FA4BA] mt-0.5 flex min-w-0 items-center gap-1.5">
+            <span className="shrink-0">Warga Pelapor</span>
+            <span className="shrink-0" aria-hidden="true">•</span>
+            <span className="min-w-0 truncate">
               {villageName
                 ? villageName.startsWith("Kabupaten") || villageName.startsWith("Desa")
                   ? villageName
@@ -226,11 +226,10 @@ export function ChatHeader({
       </div>
 
       {/* Right: Actions Group (Detail Link, Info, More) */}
-      <div className="flex items-center gap-2 shrink-0">
-        {/* Copy Feedback Toast */}
+      <div className="ml-auto flex shrink-0 items-center gap-2">
         {copyFeedback && (
-          <span className="text-xs bg-navy-deepest dark:bg-[#12233A] text-white px-2.5 py-1 rounded-full shadow-md animate-fade-in flex items-center gap-1 select-none">
-            <Check className="w-3.5 h-3.5 text-emerald-400" />
+          <span role="status" className="pointer-events-none absolute right-0 top-full z-40 mt-1.5 flex max-w-full items-center gap-1 rounded-full bg-navy-deepest px-2.5 py-1 text-xs text-white shadow-md dark:bg-[#12233A]">
+            <Check className="size-3.5 shrink-0 text-emerald-400" aria-hidden="true" />
             {copyFeedback}
           </span>
         )}
@@ -284,7 +283,7 @@ export function ChatHeader({
       {isInfoOpen && (
         <div
           ref={infoRef}
-          className="absolute right-0 top-14 z-30 w-80 sm:w-96 rounded-2xl bg-white dark:bg-[#0D1A2D] border border-slate-200 dark:border-[rgba(193,232,255,0.12)] shadow-xl p-5 text-left animate-in fade-in zoom-in-95 duration-150"
+          className="absolute right-0 top-full z-30 mt-1.5 max-h-[min(22rem,50dvh)] w-80 max-w-full overflow-y-auto overscroll-contain sm:w-96 rounded-2xl bg-white dark:bg-[#0D1A2D] border border-slate-200 dark:border-[rgba(193,232,255,0.12)] shadow-xl p-5 text-left animate-in fade-in zoom-in-95 duration-150"
         >
           <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-white/10 mb-3">
             <h4 className="text-sm font-bold text-navy-deepest flex items-center gap-2">
@@ -388,7 +387,7 @@ export function ChatHeader({
       {isMoreOpen && (
         <div
           ref={moreRef}
-          className="absolute right-0 top-14 z-30 w-56 rounded-xl bg-white dark:bg-[#0D1A2D] border border-slate-200 dark:border-[rgba(193,232,255,0.12)] shadow-lg p-1.5 text-left animate-in fade-in zoom-in-95 duration-150"
+          className="absolute right-0 top-full z-30 mt-1.5 w-56 max-w-full rounded-xl bg-white dark:bg-[#0D1A2D] border border-slate-200 dark:border-[rgba(193,232,255,0.12)] shadow-lg p-1.5 text-left animate-in fade-in zoom-in-95 duration-150"
         >
           <button
             type="button"

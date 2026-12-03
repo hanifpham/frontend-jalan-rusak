@@ -1,191 +1,271 @@
-import React from "react";
-import { Brain, Info, AlertCircle } from "lucide-react";
-import { type Detection } from "@/types/domain";
+import { useState } from "react";
+import {
+  Brain,
+  CheckCircle2,
+  ChevronDown,
+  Info,
+  RefreshCcw,
+  Sparkles,
+} from "lucide-react";
+import {
+  aiProviderLabels,
+  severityLabels,
+} from "@/features/admin-pemdes/api/reportSeverity";
+import { type AIProvider, type ReportAI, type Severity } from "@/types/domain";
 
-export interface ReportDetectionCardProps {
-  damageType?: string;
-  detections?: Detection[];
-  modelVersion?: string;
-  confidence?: number;
+const confidencePercent = new Intl.NumberFormat("id-ID", {
+  style: "percent",
+  maximumFractionDigits: 1,
+});
+
+const providerBadgeStyles: Record<AIProvider, string> = {
+  yolo: "bg-indigo-50 text-indigo-700 border-indigo-200/80 dark:bg-indigo-950/50 dark:text-indigo-200 dark:border-indigo-800/60",
+  groq: "bg-sky-50 text-sky-700 border-sky-200/80 dark:bg-sky-950/50 dark:text-sky-200 dark:border-sky-800/60",
+};
+
+const estimateSeverityStyles: Record<Severity, string> = {
+  ringan:
+    "bg-emerald-50 text-emerald-700 border-emerald-200/80 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-900/50",
+  sedang:
+    "bg-amber-50 text-amber-800 border-amber-200/80 dark:bg-amber-950/40 dark:text-amber-200 dark:border-amber-900/50",
+  berat:
+    "bg-red-50 text-red-700 border-red-200/80 dark:bg-red-950/40 dark:text-red-300 dark:border-red-900/50",
+};
+
+function getConfidenceBarColor(confidence: number): string {
+  if (confidence >= 0.75) return "bg-status-selesai";
+  if (confidence >= 0.45) return "bg-severity-sedang";
+  return "bg-severity-berat";
 }
 
-export function ReportDetectionCard({
-  damageType,
-  detections,
-  modelVersion,
-  confidence,
-}: ReportDetectionCardProps): React.JSX.Element {
-  const hasDetections = Boolean(detections && detections.length > 0);
-  const hasAIMetadata = Boolean(modelVersion || confidence !== undefined);
+export function ReportDetectionCard({ ai }: { ai?: ReportAI }) {
+  const [showDetections, setShowDetections] = useState(false);
+
+  const hasConfidence = ai?.confidence !== undefined;
+  const confidenceRatio = hasConfidence
+    ? Math.max(0, Math.min(1, ai.confidence ?? 0))
+    : 0;
+  const confidenceHint =
+    ai?.confidenceType === "self_reported"
+      ? "Dilaporkan oleh model"
+      : ai?.confidenceType === "model_score"
+        ? "Skor model"
+        : undefined;
+
+  const hasFallbackInfo = Boolean(
+    ai &&
+      (ai.fallbackUsed !== undefined || ai.fallbackReason || ai.requestedEngine),
+  );
 
   return (
-    <div className="bg-white dark:bg-[#0D1A2D] rounded-card border border-blue-pale/40 dark:border-[rgba(193,232,255,0.12)] shadow-sm p-6 flex flex-col gap-4">
-      {/* Header: AI Icon + Title & Model Badge */}
-      <div className="flex items-center justify-between border-b border-gray-100 dark:border-white/10 pb-4">
-        <div className="flex items-center gap-2">
-          <Brain
-            className="w-5 h-5 text-navy-primary dark:text-blue-pale"
-            aria-hidden="true"
-          />
-          <h2 className="text-[17px] font-bold text-navy-deepest">
-            Hasil Deteksi AI
+    <section
+      aria-label="Ringkasan Estimasi AI"
+      className="min-w-0 rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#0D1A2D] p-4 sm:p-5 shadow-[0_1px_3px_rgba(2,16,36,0.04),0_4px_16px_rgba(2,16,36,0.03)] dark:shadow-black/20 flex flex-col gap-3.5"
+    >
+      {/* Single-line Crisp Card Header + Provider Pill */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-white/10">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="grid size-7 place-items-center rounded-lg bg-navy-primary/8 dark:bg-blue-pale/12 text-navy-primary dark:text-blue-pale shrink-0">
+            <Brain className="size-4" aria-hidden="true" />
+          </span>
+          <h2 className="text-sm sm:text-[15px] font-bold text-navy-deepest truncate">
+            Ringkasan Estimasi AI
           </h2>
         </div>
 
-        <span
-          className="inline-flex items-center gap-1 bg-blue-pale/30 dark:bg-[#5483B3]/20 text-navy-primary dark:text-blue-pale border border-blue-supporting/30 dark:border-[#5483B3]/40 px-3 py-1 rounded-full text-[11px] font-extrabold tracking-wider select-none"
-          title={
-            modelVersion
-              ? `Model: ${modelVersion}`
-              : "Belum ada informasi model AI pada laporan ini"
-          }
-        >
-          {modelVersion || "Belum Ada Metadata"}
-        </span>
+        {ai?.provider ? (
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-bold select-none ${providerBadgeStyles[ai.provider]}`}
+          >
+            <Sparkles className="size-3" aria-hidden="true" />
+            <span>{aiProviderLabels[ai.provider]}</span>
+          </span>
+        ) : (
+          <span className="inline-flex items-center rounded-full border border-slate-200 dark:border-white/10 bg-canvas dark:bg-white/5 px-2.5 py-0.5 text-xs font-semibold text-muted dark:text-[#8FA4BA]">
+            Belum tersedia
+          </span>
+        )}
       </div>
 
-      {/* Detections List, Real AI Metadata, or Honest Backend Gap State */}
-      {hasDetections && detections ? (
-        <div className="flex flex-col divide-y divide-gray-100 dark:divide-white/10">
-          {detections.map((item, idx) => (
-            <div
-              key={`det-${idx}`}
-              className="py-4 first:pt-0 last:pb-0 flex flex-col gap-3"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h3 className="text-[15px] font-bold text-navy-deepest">
-                    {item.className}
-                  </h3>
-                  <p className="text-[12px] text-muted dark:text-[#AFC0D4] mt-0.5">
-                    Objek kerusakan terdeteksi pada area jalan.
-                  </p>
-                </div>
-                {item.severity && (
-                  <span className="inline-flex items-center gap-1 bg-severity-berat/10 text-severity-berat border border-severity-berat/25 px-2.5 py-1 rounded-full text-[11px] font-bold">
-                    {item.severity}
+      {!ai ? (
+        <p className="rounded-xl bg-canvas/70 dark:bg-white/5 px-3.5 py-3 text-xs text-muted dark:text-[#8FA4BA]">
+          Metadata analisis AI belum tersedia untuk laporan ini.
+        </p>
+      ) : (
+        <>
+          {/* Clean 3-Column Core AI Metrics */}
+          <dl className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="min-w-0">
+              <dt className="text-[11px] font-medium text-muted dark:text-[#8FA4BA]">
+                Model AI
+              </dt>
+              <dd className="mt-0.5 wrap-break-word font-mono text-xs sm:text-[13px] font-bold text-navy-deepest">
+                {ai.model || "Belum tersedia"}
+              </dd>
+            </div>
+
+            <div className="min-w-0">
+              <dt className="text-[11px] font-medium text-muted dark:text-[#8FA4BA]">
+                Jenis Kerusakan (AI)
+              </dt>
+              <dd className="mt-0.5 wrap-break-word text-xs sm:text-[13px] font-bold text-navy-deepest">
+                {ai.damageType || "Belum tersedia"}
+              </dd>
+            </div>
+
+            <div className="min-w-0">
+              <dt className="text-[11px] font-medium text-muted dark:text-[#8FA4BA]">
+                Estimasi Keparahan AI
+              </dt>
+              <dd className="mt-1">
+                {ai.severityEstimate ? (
+                  <span
+                    className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${estimateSeverityStyles[ai.severityEstimate]}`}
+                  >
+                    {severityLabels[ai.severityEstimate]}
+                  </span>
+                ) : (
+                  <span className="text-xs font-semibold text-muted dark:text-[#8FA4BA]">
+                    Belum tersedia
                   </span>
                 )}
-              </div>
+              </dd>
+            </div>
+          </dl>
 
-              <div className="grid grid-cols-3 gap-3 bg-canvas/60 dark:bg-[#12233A] rounded-xl p-3 text-center">
-                <div className="flex flex-col">
-                  <span className="text-[11px] text-muted dark:text-[#8FA4BA]">
+          {/* Confidence Meter + Fallback Strip */}
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 rounded-xl bg-canvas/75 dark:bg-white/4 border border-slate-200/60 dark:border-white/8 p-3">
+            <div className="sm:col-span-7 flex flex-col justify-center">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-xs font-semibold text-navy-deepest">
                     Confidence
                   </span>
-                  <span className="text-[16px] font-extrabold text-navy-deepest">
-                    {Math.round(item.confidence * 100)}%
-                  </span>
+                  {confidenceHint && (
+                    <span className="rounded-full bg-white dark:bg-white/10 px-2 py-0.5 text-[10px] font-medium text-muted dark:text-[#AFC0D4]">
+                      {confidenceHint}
+                    </span>
+                  )}
                 </div>
-                <div className="flex flex-col">
-                  <span className="text-[11px] text-muted dark:text-[#8FA4BA]">
-                    Severity
-                  </span>
-                  <span className="text-[15px] font-bold text-navy-deepest">
-                    {item.severity || "—"}
-                  </span>
-                </div>
-                <div className="flex flex-col">
-                  <span className="text-[11px] text-muted dark:text-[#8FA4BA]">
-                    Severity Score
-                  </span>
-                  <span className="text-[16px] font-extrabold text-navy-deepest">
-                    {item.severityScore !== undefined
-                      ? item.severityScore
-                      : "—"}
-                  </span>
-                </div>
+                <span className="text-xs font-extrabold tabular-nums text-navy-deepest">
+                  {hasConfidence
+                    ? confidencePercent.format(confidenceRatio)
+                    : "Belum tersedia"}
+                </span>
               </div>
+              {hasConfidence && (
+                <div
+                  className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-200/90 dark:bg-white/10"
+                  aria-hidden="true"
+                >
+                  <div
+                    className={`h-full rounded-full transition-all duration-500 ${getConfidenceBarColor(confidenceRatio)}`}
+                    style={{ width: `${Math.round(confidenceRatio * 100)}%` }}
+                  />
+                </div>
+              )}
             </div>
-          ))}
-        </div>
-      ) : hasAIMetadata ? (
-        <div className="flex flex-col gap-3">
-          <div className="grid grid-cols-2 gap-3 bg-canvas/60 dark:bg-[#12233A] rounded-xl p-3 text-center">
-            <div className="flex flex-col">
-              <span className="text-[11px] text-muted dark:text-[#8FA4BA]">
-                Confidence Deteksi AI
+
+            <div className="sm:col-span-5 sm:border-l sm:border-slate-200/80 dark:sm:border-white/10 sm:pl-3 flex flex-col justify-center min-w-0">
+              <span className="text-[11px] font-medium text-muted dark:text-[#8FA4BA]">
+                Status Fallback
               </span>
-              <span className="text-[16px] font-extrabold text-navy-deepest dark:text-white">
-                {typeof confidence === "number" && !isNaN(confidence)
-                  ? `${Math.round(confidence > 1 ? confidence : confidence * 100)}%`
-                  : "—"}
-              </span>
-            </div>
-            <div className="flex flex-col">
-              <span className="text-[11px] text-muted dark:text-[#8FA4BA]">
-                Model Deteksi
-              </span>
-              <span className="text-[14px] font-bold text-navy-deepest dark:text-white truncate">
-                {modelVersion || "—"}
-              </span>
+              {hasFallbackInfo ? (
+                <div className="mt-0.5 space-y-0.5">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-navy-deepest">
+                    {ai.fallbackUsed === true ? (
+                      <RefreshCcw
+                        className="size-3.5 text-amber-600 dark:text-amber-400 shrink-0"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <CheckCircle2
+                        className="size-3.5 text-status-selesai shrink-0"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span>
+                      {ai.fallbackUsed === true
+                        ? "Fallback digunakan"
+                        : ai.fallbackUsed === false
+                          ? "Tanpa fallback"
+                          : "Mesin deteksi tercatat"}
+                    </span>
+                  </div>
+                  {ai.requestedEngine && (
+                    <p className="text-[11px] text-muted dark:text-[#8FA4BA]">
+                      Pilihan awal: {aiProviderLabels[ai.requestedEngine]}
+                    </p>
+                  )}
+                  {ai.fallbackReason && (
+                    <p className="text-[11px] text-amber-700 dark:text-amber-300 wrap-break-word">
+                      Alasan: {ai.fallbackReason}
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <span className="mt-0.5 text-xs font-semibold text-muted dark:text-[#8FA4BA]">
+                  Belum tersedia
+                </span>
+              )}
             </div>
           </div>
 
-          {damageType && (
-            <div className="p-3.5 bg-blue-pale/15 dark:bg-[#5483B3]/10 rounded-xl border border-blue-pale/40 dark:border-white/10 flex items-center justify-between gap-3">
-              <div className="flex flex-col min-w-0">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-muted dark:text-[#8FA4BA]">
-                  Label Kerusakan Terdeteksi
+          {/* Collapsible Rincian Deteksi */}
+          {ai.detections.length > 0 && (
+            <div>
+              <button
+                type="button"
+                onClick={() => setShowDetections((prev) => !prev)}
+                aria-expanded={showDetections}
+                className="flex w-full items-center justify-between gap-2 rounded-xl border border-slate-200/70 dark:border-white/10 bg-canvas/50 dark:bg-white/4 px-3 py-2 text-left text-xs font-bold text-navy-primary dark:text-blue-pale hover:bg-canvas dark:hover:bg-white/8 transition-colors cursor-pointer"
+              >
+                <span>
+                  {showDetections
+                    ? `Sembunyikan Rincian Deteksi (${ai.detections.length})`
+                    : `Lihat Rincian Deteksi (${ai.detections.length})`}
                 </span>
-                <span className="text-[14px] font-bold text-navy-deepest dark:text-white mt-0.5 truncate">
-                  {damageType}
-                </span>
-              </div>
-              <span className="text-[11px] font-semibold text-navy-primary dark:text-blue-pale bg-white dark:bg-[#0D1A2D] px-2.5 py-1 rounded-full border border-blue-pale/50 dark:border-white/10 shrink-0">
-                Hasil AI Mobile
-              </span>
-            </div>
-          )}
-        </div>
-      ) : (
-        /* Honest Backend-Gap State (Rule 7: Never fabricate fake detections) */
-        <div className="flex flex-col gap-3">
-          <div className="p-4 rounded-2xl bg-canvas dark:bg-[#12233A] border border-blue-pale/40 dark:border-white/10 flex items-start gap-3.5">
-            <div className="w-8 h-8 rounded-full bg-blue-pale/50 dark:bg-[#5483B3]/20 text-navy-primary dark:text-blue-pale flex items-center justify-center shrink-0 mt-0.5">
-              <AlertCircle className="w-4 h-4" aria-hidden="true" />
-            </div>
-            <div className="space-y-1.5 flex-1 min-w-0">
-              <h4 className="text-[13px] font-bold text-navy-deepest">
-                Metadata Deteksi AI Belum Tercatat
-              </h4>
-              <p className="text-[12px] text-muted dark:text-[#AFC0D4] leading-relaxed">
-                Laporan ini belum memiliki rekaman inferensi AI (nama model atau tingkat confidence).
-                ROADIS tidak menampilkan data AI tiruan demi menjaga integritas data operasional.
-              </p>
-            </div>
-          </div>
+                <ChevronDown
+                  className={`size-4 transition-transform duration-200 ${
+                    showDetections ? "rotate-180" : ""
+                  }`}
+                  aria-hidden="true"
+                />
+              </button>
 
-          {/* Categorical damage reported by citizen */}
-          {damageType && (
-            <div className="p-3.5 bg-blue-pale/15 dark:bg-[#5483B3]/10 rounded-xl border border-blue-pale/40 dark:border-white/10 flex items-center justify-between gap-3">
-              <div className="flex flex-col min-w-0">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-muted dark:text-[#8FA4BA]">
-                  Kategori Kerusakan Dilaporkan
-                </span>
-                <span className="text-[14px] font-bold text-navy-deepest mt-0.5 truncate">
-                  {damageType}
-                </span>
-              </div>
-              <span className="text-[11px] font-semibold text-navy-primary dark:text-blue-pale bg-white dark:bg-[#0D1A2D] px-2.5 py-1 rounded-full border border-blue-pale/50 dark:border-white/10 shrink-0">
-                Data Form Warga
-              </span>
+              {showDetections && (
+                <ul className="mt-2 divide-y divide-slate-100 dark:divide-white/10 rounded-xl border border-slate-200/60 dark:border-white/10 bg-canvas/40 dark:bg-white/4 px-3">
+                  {ai.detections.map((detection, index) => (
+                    <li
+                      key={index}
+                      className="flex min-w-0 items-center justify-between gap-3 py-2 text-xs"
+                    >
+                      <span className="min-w-0 wrap-break-word font-medium text-navy-deepest">
+                        {detection.className}
+                      </span>
+                      <span className="shrink-0 font-mono font-semibold tabular-nums text-muted dark:text-[#AFC0D4]">
+                        {detection.confidence !== undefined
+                          ? confidencePercent.format(detection.confidence)
+                          : "Belum tersedia"}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           )}
-        </div>
+        </>
       )}
 
-      {/* Informational Guidance Note (Always present per Stitch design) */}
-      <div className="mt-1 p-3 rounded-xl bg-blue-pale/30 dark:bg-[#5483B3]/15 border border-blue-supporting/30 dark:border-[#5483B3]/30 flex items-start gap-2.5 text-[12px] text-muted dark:text-[#AFC0D4]">
-        <Info
-          className="w-4 h-4 text-navy-primary dark:text-blue-pale shrink-0 mt-0.5"
-          aria-hidden="true"
-        />
-        <p className="leading-relaxed">
-          Tingkat keyakinan (confidence) dan label di atas merupakan hasil klasifikasi citra model AI. Tingkat keparahan (Ringan/Sedang/Berat) ditetapkan secara resmi oleh petugas verifikator instansi berwenang.
-        </p>
-      </div>
-    </div>
+      {/* Compact Distinction Footnote */}
+      <p className="flex items-start gap-1.5 text-[11px] leading-relaxed text-muted dark:text-[#8FA4BA] pt-1 border-t border-slate-100 dark:border-white/10">
+        <Info className="size-3.5 shrink-0 mt-0.5 text-blue-medium" aria-hidden="true" />
+        <span>
+          <strong className="text-navy-deepest font-semibold">Estimasi AI</strong> adalah hasil analisis model dan bukan keputusan resmi.{" "}
+          <strong className="text-navy-deepest font-semibold">Keparahan resmi</strong> ditetapkan melalui verifikasi admin.
+        </span>
+      </p>
+    </section>
   );
 }
 

@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import { MessageSquare, ShieldAlert } from "lucide-react";
+import { useDesktopMessages } from "@/components/messages/useDesktopMessages";
 import {
   useAdminChatInbox,
   useReportChat,
-  useReplyChat,
   useAdminReportDetail,
 } from "@/features/admin-pemdes/api/useAdminPemdesData";
 import { isForbiddenError } from "@/services/api/errors";
@@ -13,11 +13,11 @@ import {
   ConversationList,
   ChatHeader,
   ReportContextBar,
-  ChatThread,
-  MessageComposer,
+  ChatReplyPanel,
 } from "@/components/messages";
 
 export function AdminPUMessagesPage(): React.JSX.Element {
+  const isDesktop = useDesktopMessages();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialReportParam = searchParams.get("reportId");
 
@@ -75,7 +75,7 @@ export function AdminPUMessagesPage(): React.JSX.Element {
 
   // Auto-select first conversation when inbox loads, if nothing selected
   useEffect(() => {
-    if (inbox.length > 0 && selectedReportId === null) {
+    if (isDesktop && inbox.length > 0 && selectedReportId === null) {
       const firstId = inbox[0]?.laporan_id;
       if (firstId) setSelectedReportId(firstId);
     } else if (inbox.length > 0 && selectedReportId !== null) {
@@ -85,7 +85,7 @@ export function AdminPUMessagesPage(): React.JSX.Element {
         if (firstId) setSelectedReportId(firstId);
       }
     }
-  }, [inbox, selectedReportId, initialReportParam]);
+  }, [isDesktop, inbox, selectedReportId, initialReportParam]);
 
   // Active inbox item metadata
   const activeInboxItem = inbox.find(
@@ -104,10 +104,6 @@ export function AdminPUMessagesPage(): React.JSX.Element {
   const { data: reportDetailData, error: reportDetailError } =
     useAdminReportDetail(selectedReportId ?? undefined);
 
-  // 4. Reply Mutation via PUT /api/admin/chat/:chat_id
-  const replyMutation = useReplyChat(selectedReportId ?? undefined);
-  const [sendError, setSendError] = useState<string | null>(null);
-
   // Check if loaded report is outside Kabupaten authority
   const loadedReportAuthority = (
     reportDetailData?.report?.roadAuthority || ""
@@ -115,41 +111,6 @@ export function AdminPUMessagesPage(): React.JSX.Element {
   const isAuthorityDenied = Boolean(
     loadedReportAuthority && loadedReportAuthority !== "kabupaten",
   );
-
-  // Handle Send Reply with optional attachment
-  const handleSendReply = async (
-    messageText: string,
-    attachmentFile?: File | null,
-  ) => {
-    if (!selectedReportId || messages.length === 0 || isAuthorityDenied) return;
-    setSendError(null);
-
-    // Identify target chat_id to reply:
-    // Prefer the latest unanswered citizen message; fallback to the latest message in thread
-    const unanswered = messages.filter(
-      (m) => !m.balasan && !m.lampiran_balasan?.url && !m.lampiran_balasan_url,
-    );
-    const targetChat =
-      unanswered.length > 0
-        ? unanswered[unanswered.length - 1]
-        : messages[messages.length - 1];
-
-    if (!targetChat) return;
-
-    try {
-      await replyMutation.mutateAsync({
-        chatId: targetChat.id,
-        balasan: messageText,
-        lampiran: attachmentFile,
-      });
-      setSendError(null);
-    } catch (err) {
-      const msg =
-        err instanceof Error ? err.message : "Gagal mengirim balasan chat.";
-      setSendError(msg);
-      throw err;
-    }
-  };
 
   // Handle Refresh Conversation (Chat Thread + Inbox)
   const handleRefreshConversation = async () => {
@@ -161,17 +122,6 @@ export function AdminPUMessagesPage(): React.JSX.Element {
     isForbiddenError(chatError) ||
     isForbiddenError(reportDetailError) ||
     isAuthorityDenied;
-
-  const isComposerDisabled =
-    !selectedReportId ||
-    isChatForbidden ||
-    (messages.length === 0 && !isChatLoading);
-
-  const composerDisabledReason = isChatForbidden
-    ? "Akses ditolak: Admin PU hanya dapat merespon laporan jalan Kabupaten"
-    : messages.length === 0 && !isChatLoading
-      ? "Belum ada pesan dari warga untuk dibalas"
-      : undefined;
 
   return (
     <div className="flex flex-col gap-4 max-w-full min-h-0 -mb-12">
@@ -207,7 +157,7 @@ export function AdminPUMessagesPage(): React.JSX.Element {
             selectedReportId === null ? "hidden lg:block" : "block"
           }`}
         >
-          <div className="w-full h-full rounded-[24px] bg-white dark:bg-[#0D1A2D] border border-slate-200/80 dark:border-[rgba(193,232,255,0.12)] shadow-sm p-5 flex flex-col min-h-0 overflow-hidden">
+          <div className="w-full h-full rounded-[24px] bg-white dark:bg-[#0D1A2D] border border-slate-200/80 dark:border-[rgba(193,232,255,0.12)] shadow-sm p-3 sm:p-5 flex flex-col min-h-0 overflow-hidden">
             {selectedReportId &&
             (activeInboxItem || reportDetailData?.report) ? (
               isChatForbidden ? (
@@ -274,7 +224,8 @@ export function AdminPUMessagesPage(): React.JSX.Element {
                   />
 
                   {/* 2.3 Chat Thread Body */}
-                  <ChatThread
+                  <ChatReplyPanel
+                    key={selectedReportId}
                     messages={messages}
                     isLoading={isChatLoading}
                     error={
@@ -286,19 +237,6 @@ export function AdminPUMessagesPage(): React.JSX.Element {
                       reportDetailData?.report?.reporterName
                     }
                     reportId={selectedReportId}
-                  />
-
-                  {/* 2.4 Composer (Sticky Bottom) */}
-                  <MessageComposer
-                    citizenName={
-                      activeInboxItem?.nama_warga ||
-                      reportDetailData?.report?.reporterName
-                    }
-                    onSend={handleSendReply}
-                    isSending={replyMutation.isPending}
-                    error={sendError}
-                    disabled={isComposerDisabled}
-                    disabledReason={composerDisabledReason}
                     quickReplies={[
                       "Laporan sedang diverifikasi Dinas PU",
                       "Tim teknis sedang dijadwalkan ke lokasi",

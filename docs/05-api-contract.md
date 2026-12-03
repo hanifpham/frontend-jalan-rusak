@@ -20,6 +20,15 @@ Login response conceptually contains id, nama, email, role, wilayah_id,
 profile photo and token. Exact JSON must be verified. Public register
 forces new users to `warga`, so it must not be used to create admins.
 
+## Verified Superadmin user ID
+
+The user list, detail, create, and update responses expose a numeric
+`id` for each managed user. Edit and delete send that ID to
+`/api/superadmin/users/:id`. Web accepts the former uppercase `ID`
+for older Backend builds and rejects missing or conflicting IDs before
+sending a mutation. Delete remains a soft delete subject to the existing
+role and account protections.
+
 ## Target report model
 
 ``` ts
@@ -48,10 +57,34 @@ GAP.
 Status update conceptually accepts status, handling note and repair
 evidence file. Exact multipart field names are UNKNOWN until verified.
 
-## Chat target
+## Verified severity integration · Phase 02B
 
-Message `{id, reportId, senderId, senderRole, body, createdAt}`.
-Existing backend is Q&A-like → BACKEND GAP/adaptation required.
+- `GET /api/admin/laporan` and `GET /api/admin/laporan/:id` expose nullable
+  `severity`, `severity_verification_status`, and the separated `ai_*` metadata.
+  Only a valid category with status `verified` is shown as official. Old
+  `severity_legacy` values are historical.
+- `PUT /api/admin/laporan/:id/severity` accepts `{ decision: "confirm_ai", note }`
+  or `{ decision: "correct_ai" | "manual_assessment", severity, note }`.
+  The server uses its stored estimate for confirmations and requires a note for
+  corrections and manual assessments. Authorized re-verification is supported.
+- `GET /api/admin/laporan/:id/severity-history` follows report detail access and
+  returns audit events in chronological order.
+- The pending filter sends `severity=belum_dinilai` for list, map, and export
+  requests. Dashboard severity counts use the scoped list totals for this token
+  and the three official categories, relying on the Phase 02A storage invariant.
+  The PU dashboard restricts these counts to `jenis_jalan=kabupaten`.
+- The backend stores `ai_detections` as an array of raw objects. The UI uses
+  the observed `class_name` and optional numeric `confidence`. A coordinate
+  convention for new photo overlays is still unverified.
+
+## Chat
+
+- `GET /admin/laporan/:id/chat` dan `GET /warga/laporan/:id/chat` mengembalikan event kronologis dalam `messages` dan proyeksi kompatibilitas dalam `data`.
+- Event Warga dapat memiliki `citizen_attachment` dengan `path`, `nama`, `mime_type`, dan `size_bytes`. Field `attachment` pada event Admin tetap memakai kontrak sebelumnya.
+- Event Warga memuat `needs_reply`; proyeksi `data` memakai `menunggu_balasan_admin` per pesan. Event Admin memakai `chat_id` pesan Warga yang dijawab. Teks maupun gambar mengikuti aturan balasan yang sama.
+- `GET /admin/chat` mengembalikan `jumlah_pesan_menunggu_balasan` per laporan dan `menunggu_balasan_admin` bernilai true ketika jumlah itu di atas nol. `PUT /admin/chat/:chat_id` menambahkan balasan pada pesan Warga yang dipilih.
+- `POST /warga/laporan/:id/chat` menerima JSON `pesan` seperti sebelumnya atau multipart dengan `pesan` opsional dan satu file `lampiran`. Minimal isi teks atau gambar. JPEG, PNG, dan WebP hingga 5 MiB didukung.
+- `GET /chat/attachments/:chat_id` mengirim byte gambar dengan autentikasi JWT dan pemeriksaan akses laporan yang sama dengan histori chat. Route relatif terhadap `/api`; klien mengambil gambar lewat API client lalu menampilkan blob lokal.
 
 ## Notification target
 

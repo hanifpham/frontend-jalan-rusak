@@ -7,7 +7,10 @@ export type Role = 'warga' | 'admin_pemdes' | 'admin_pu' | 'super_admin';
 
 export type ReportStatus = 'menunggu' | 'proses' | 'selesai' | 'ditolak';
 
-export type Severity = 'ringan' | 'sedang' | 'berat' | 'belum_dinilai';
+export const severityLevels = ['ringan', 'sedang', 'berat'] as const;
+export type Severity = (typeof severityLevels)[number];
+export type SeverityFilter = Severity | 'belum_dinilai' | 'all';
+export type SeverityVerificationStatus = 'pending' | 'verified';
 
 export type RoadAuthority =
   | 'desa'
@@ -34,12 +37,6 @@ export interface UserSummary {
   avatar_url?: string | null;
 }
 
-/**
- * TARGET Detection Model
- * Intended to be populated by mobile YOLOv11 inference.
- * BACKEND GAP: The current backend does not possess a detections table.
- * RULE: Never fabricate a Detection object from legacy singular `tipe_kerusakan`.
- */
 export interface Detection {
   id?: number;
   className: string;
@@ -48,6 +45,21 @@ export interface Detection {
   severity?: Severity;
   severityScore?: number;
   modelVersion?: string;
+}
+
+export type AIProvider = 'yolo' | 'groq';
+
+export interface ReportAI {
+  provider?: AIProvider;
+  model?: string;
+  damageType?: string;
+  severityEstimate?: Severity;
+  confidence?: number;
+  confidenceType?: 'model_score' | 'self_reported';
+  requestedEngine?: AIProvider;
+  fallbackUsed?: boolean;
+  fallbackReason?: string;
+  detections: { className: string; confidence?: number }[];
 }
 
 /**
@@ -93,12 +105,14 @@ export interface Report {
   roadName?: string;
   roadAuthority?: RoadAuthority;
   damageType?: string;
-  severity?: Severity;
+  severity: Severity | null;
+  severityVerificationStatus: SeverityVerificationStatus | null;
+  severityVerifiedBy?: number | null;
+  severityVerifiedAt?: string | null;
+  severityLegacy?: string | null;
   severityScore?: number;
   priorityScore?: number;
-  aiModel?: string;
-  aiConfidence?: number;
-  detections?: Detection[];
+  ai?: ReportAI;
   assignedTo?: string;
   handlingNote?: string;
   repairEvidenceUrl?: string;
@@ -118,7 +132,8 @@ export interface BackendMapReportItem {
   latitude: number;
   longitude: number;
   status: string;
-  severity?: string;
+  severity?: string | null;
+  severity_verification_status?: string | null;
   tipe_kerusakan: string;
   jenis_jalan: string;
   image_url?: string;
@@ -142,7 +157,8 @@ export interface AdminMapReport {
   status: ReportStatus;
   tipeKerusakan: string;
   jenisJalan: string;
-  severity?: Severity;
+  severity: Severity | null;
+  severityVerificationStatus: SeverityVerificationStatus | null;
   createdAt?: string;
   imageUrl?: string;
   fotoBukti?: string;

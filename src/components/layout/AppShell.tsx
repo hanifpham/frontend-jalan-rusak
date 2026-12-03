@@ -12,6 +12,7 @@ export function AppShell(): React.JSX.Element {
   const [logoutModalOpen, setLogoutModalOpen] = useState(false);
   const { logout } = useAuth();
   const location = useLocation();
+  const isMessagesPage = /^\/(?:pemdes|pu|superadmin)\/pesan\/?$/i.test(location.pathname);
 
   useEffect(() => {
     AOS.init({
@@ -23,6 +24,7 @@ export function AppShell(): React.JSX.Element {
   }, []);
 
   useEffect(() => {
+    if (isMessagesPage) return;
     const raf = window.requestAnimationFrame(() => {
       const main = document.getElementById("main-content");
       if (main) {
@@ -39,17 +41,17 @@ export function AppShell(): React.JSX.Element {
       AOS.refreshHard();
     });
     return () => window.cancelAnimationFrame(raf);
-  }, [location.pathname]);
+  }, [isMessagesPage, location.pathname]);
 
   return (
-    <div className="min-h-screen bg-canvas dark:bg-[#07111F] text-navy-deepest antialiased flex flex-col pb-12">
+    <div className="min-h-screen bg-canvas dark:bg-[#07111F] text-navy-deepest antialiased flex flex-col pt-28 pb-12">
       <LogoutConfirmModal
         open={logoutModalOpen}
         onClose={() => setLogoutModalOpen(false)}
         onConfirm={logout}
       />
 
-      <div className="relative z-40">
+      <div className="fixed inset-x-0 top-0 z-40 pt-6">
         <TopNavbar
           onMenuToggle={() => setMobileMenuOpen((prev) => !prev)}
           onRequestLogout={() => setLogoutModalOpen(true)}
@@ -69,7 +71,7 @@ export function AppShell(): React.JSX.Element {
           tabIndex={-1}
         >
           <ErrorBoundary>
-            <div key={location.pathname} className="stagger-page">
+            <div key={location.pathname} className={isMessagesPage ? "messages-page-enter" : "stagger-page"}>
               <Outlet />
             </div>
           </ErrorBoundary>

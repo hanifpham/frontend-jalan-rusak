@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { createPortal } from "react-dom";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
@@ -20,6 +21,8 @@ import { ReportInformationCard } from "@/components/reports/ReportInformationCar
 import { ReportStatusHistoryCard } from "@/components/reports/ReportStatusHistoryCard";
 import { ReportStatusUpdateCard } from "@/components/reports/ReportStatusUpdateCard";
 import { ReportSeverityUpdateCard } from "@/components/reports/ReportSeverityUpdateCard";
+import { ReportSeverityHistoryCard } from "@/components/reports/ReportSeverityHistoryCard";
+import { canVerifyReportSeverity } from "@/features/admin-pemdes/api/reportSeverity";
 import { ReportChatCard } from "@/components/reports/ReportChatCard";
 
 export interface ReportDetailViewProps {
@@ -39,7 +42,7 @@ function formatRoadAuthorityLabel(authority?: string): string {
     case "nasional":
       return "Jalan Nasional";
     default:
-      return "Tidak Teridentifikasi";
+      return "Belum teridentifikasi";
   }
 }
 
@@ -73,75 +76,70 @@ export function ReportDetailView({
 
   const report = data?.report;
 
-  // 1. Loading State: Skeleton structure preserving exact 12-column layout
+  // 1. Loading State: Proportional 12-column Skeleton
   if (isLoading) {
     return (
       <div
-        className="flex flex-col gap-6 max-w-full animate-pulse select-none"
+        className="mx-auto w-full max-w-[1360px] flex flex-col gap-5 animate-pulse select-none"
         aria-busy="true"
         aria-label="Memuat detail laporan"
       >
-        {/* Header Skeleton */}
-        <div className="flex flex-col gap-3">
-          <div className="flex items-center justify-between flex-wrap gap-3">
-            <div className="flex items-center gap-3">
-              <div className="h-9 w-40 bg-gray-200 dark:bg-white/10 rounded-full" />
-              <div className="h-8 w-20 bg-gray-200 dark:bg-white/10 rounded-full" />
-              <div className="h-8 w-32 bg-gray-200 dark:bg-white/10 rounded-full" />
+        {/* Compact Header Skeleton */}
+        <div className="rounded-2xl sm:rounded-card border border-slate-200/75 dark:border-white/10 bg-white dark:bg-[#0D1A2D] p-4 sm:p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="h-8 w-24 bg-slate-200 dark:bg-white/10 rounded-full" />
+              <div className="h-6 w-14 bg-slate-200 dark:bg-white/10 rounded-full" />
+              <div className="h-6 w-28 bg-slate-200 dark:bg-white/10 rounded-full" />
             </div>
-            <div className="flex items-center gap-2">
-              <div className="h-8 w-24 bg-gray-200 dark:bg-white/10 rounded-full" />
-              <div className="h-8 w-24 bg-gray-200 dark:bg-white/10 rounded-full" />
-              <div className="h-8 w-28 bg-gray-200 dark:bg-white/10 rounded-full" />
-            </div>
+            <div className="h-9 w-80 max-w-full bg-slate-100 dark:bg-white/5 rounded-2xl" />
           </div>
-          <div className="h-8 w-80 bg-gray-200 dark:bg-white/10 rounded-lg mt-2" />
-          <div className="h-4 w-96 bg-gray-150 dark:bg-white/5 rounded" />
+          <div className="pt-3 border-t border-slate-100 dark:border-white/10 space-y-2">
+            <div className="h-7 w-72 max-w-full bg-slate-200 dark:bg-white/10 rounded-lg" />
+            <div className="h-4 w-96 max-w-full bg-slate-100 dark:bg-white/5 rounded" />
+          </div>
         </div>
 
-        {/* Desktop 12-Column Grid Skeletons */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 w-full items-start">
-          {/* Left Column Skeletons (col-span-7) */}
-          <div className="lg:col-span-7 flex flex-col gap-6">
-            <div className="bg-white dark:bg-[#0D1A2D] rounded-card border border-blue-pale/40 dark:border-white/10 p-6 h-110 flex flex-col gap-4">
-              <div className="h-6 w-48 bg-gray-200 dark:bg-white/10 rounded-lg" />
-              <div className="flex-1 bg-gray-200 dark:bg-white/10 rounded-2xl" />
+        {/* Two-Column Skeleton */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
+          <div className="lg:col-span-7 flex flex-col gap-5">
+            <div className="rounded-2xl sm:rounded-card border border-slate-200/75 dark:border-white/10 bg-white dark:bg-[#0D1A2D] p-5 h-104 flex flex-col gap-3.5">
+              <div className="h-5 w-44 bg-slate-200 dark:bg-white/10 rounded" />
+              <div className="flex-1 bg-slate-200 dark:bg-white/10 rounded-2xl" />
             </div>
-            <div className="bg-white dark:bg-[#0D1A2D] rounded-card border border-blue-pale/40 dark:border-white/10 p-6 h-65 flex flex-col gap-4">
-              <div className="h-6 w-40 bg-gray-200 dark:bg-white/10 rounded-lg" />
-              <div className="flex-1 bg-gray-150 dark:bg-white/5 rounded-xl" />
-            </div>
-            <div className="bg-white dark:bg-[#0D1A2D] rounded-card border border-blue-pale/40 dark:border-white/10 p-6 h-80 flex flex-col gap-4">
-              <div className="h-6 w-36 bg-gray-200 dark:bg-white/10 rounded-lg" />
-              <div className="h-45 bg-gray-200 dark:bg-white/10 rounded-2xl" />
-              <div className="grid grid-cols-2 gap-3">
-                <div className="h-12 bg-gray-150 dark:bg-white/5 rounded-xl" />
-                <div className="h-12 bg-gray-150 dark:bg-white/5 rounded-xl" />
+            <div className="rounded-2xl sm:rounded-card border border-slate-200/75 dark:border-white/10 bg-white dark:bg-[#0D1A2D] p-5 h-64 flex flex-col gap-3.5">
+              <div className="h-5 w-40 bg-slate-200 dark:bg-white/10 rounded" />
+              <div className="grid grid-cols-2 gap-3 flex-1">
+                <div className="bg-slate-100 dark:bg-white/5 rounded-xl" />
+                <div className="bg-slate-100 dark:bg-white/5 rounded-xl" />
+                <div className="bg-slate-100 dark:bg-white/5 rounded-xl" />
+                <div className="bg-slate-100 dark:bg-white/5 rounded-xl" />
               </div>
+            </div>
+            <div className="rounded-2xl sm:rounded-card border border-slate-200/75 dark:border-white/10 bg-white dark:bg-[#0D1A2D] p-5 h-76 flex flex-col gap-3.5">
+              <div className="h-5 w-36 bg-slate-200 dark:bg-white/10 rounded" />
+              <div className="flex-1 bg-slate-200 dark:bg-white/10 rounded-2xl" />
             </div>
           </div>
 
-          {/* Right Column Skeletons (col-span-5) */}
-          <div className="lg:col-span-5 flex flex-col gap-6">
-            <div className="bg-white dark:bg-[#0D1A2D] rounded-card border border-blue-pale/40 dark:border-white/10 p-6 h-100 flex flex-col gap-4">
-              <div className="h-6 w-44 bg-gray-200 dark:bg-white/10 rounded-lg" />
-              <div className="h-16 bg-gray-150 dark:bg-white/5 rounded-xl" />
-              <div className="space-y-3 pt-2">
-                <div className="h-4 bg-gray-150 dark:bg-white/5 rounded" />
-                <div className="h-4 bg-gray-150 dark:bg-white/5 rounded" />
-                <div className="h-4 bg-gray-150 dark:bg-white/5 rounded" />
-                <div className="h-4 bg-gray-150 dark:bg-white/5 rounded" />
+          <div className="lg:col-span-5 flex flex-col gap-5">
+            <div className="rounded-2xl sm:rounded-card border border-slate-200/75 dark:border-white/10 bg-white dark:bg-[#0D1A2D] p-5 h-76 flex flex-col gap-3">
+              <div className="h-5 w-40 bg-slate-200 dark:bg-white/10 rounded" />
+              <div className="h-20 bg-slate-100 dark:bg-white/5 rounded-xl" />
+              <div className="grid grid-cols-2 gap-3 flex-1">
+                <div className="bg-slate-100 dark:bg-white/5 rounded-xl" />
+                <div className="bg-slate-100 dark:bg-white/5 rounded-xl" />
               </div>
             </div>
-            <div className="bg-white dark:bg-[#0D1A2D] rounded-card border border-blue-pale/40 dark:border-white/10 p-6 h-90 flex flex-col gap-4">
-              <div className="h-6 w-52 bg-gray-200 dark:bg-white/10 rounded-lg" />
-              <div className="h-10 bg-gray-200 dark:bg-white/10 rounded-xl" />
-              <div className="h-20 bg-gray-150 dark:bg-white/5 rounded-xl" />
-              <div className="h-12 bg-gray-200 dark:bg-white/10 rounded-full" />
+            <div className="rounded-2xl sm:rounded-card border border-slate-200/75 dark:border-white/10 bg-white dark:bg-[#0D1A2D] p-5 h-60 flex flex-col gap-3">
+              <div className="h-5 w-44 bg-slate-200 dark:bg-white/10 rounded" />
+              <div className="h-10 bg-slate-100 dark:bg-white/5 rounded-xl" />
+              <div className="h-20 bg-slate-100 dark:bg-white/5 rounded-xl" />
             </div>
-            <div className="bg-white dark:bg-[#0D1A2D] rounded-card border border-blue-pale/40 dark:border-white/10 p-6 h-55 flex flex-col gap-4">
-              <div className="h-6 w-44 bg-gray-200 dark:bg-white/10 rounded-lg" />
-              <div className="flex-1 bg-gray-150 dark:bg-white/5 rounded-2xl" />
+            <div className="rounded-2xl sm:rounded-card border border-slate-200/75 dark:border-white/10 bg-white dark:bg-[#0D1A2D] p-5 h-72 flex flex-col gap-3">
+              <div className="h-5 w-48 bg-slate-200 dark:bg-white/10 rounded" />
+              <div className="h-10 bg-slate-100 dark:bg-white/5 rounded-xl" />
+              <div className="flex-1 bg-slate-100 dark:bg-white/5 rounded-xl" />
             </div>
           </div>
         </div>
@@ -164,11 +162,11 @@ export function ReportDetailView({
         : errorMessage;
 
     return (
-      <div className="flex flex-col gap-6 max-w-full py-8">
+      <div className="mx-auto w-full max-w-[1360px] flex flex-col gap-6 py-4">
         <div>
           <Link
             to={backPath}
-            className="inline-flex items-center gap-2 bg-white dark:bg-[#0D1A2D] hover:bg-canvas dark:hover:bg-white/5 border border-blue-pale/40 dark:border-white/10 px-4 py-2 rounded-full text-[13px] font-semibold text-navy-deepest shadow-xs transition-colors select-none"
+            className="inline-flex items-center gap-2 bg-white dark:bg-[#0D1A2D] hover:bg-canvas dark:hover:bg-white/5 border border-slate-200/80 dark:border-white/10 px-4 py-2 rounded-full text-xs font-semibold text-navy-deepest shadow-xs transition-colors select-none"
           >
             <ArrowLeft
               className="w-4 h-4 text-navy-primary dark:text-blue-pale"
@@ -178,13 +176,13 @@ export function ReportDetailView({
           </Link>
         </div>
 
-        <div className="bg-white dark:bg-[#0D1A2D] rounded-card border border-blue-pale/40 dark:border-white/10 shadow-sm p-10 flex flex-col items-center justify-center text-center gap-4 max-w-xl mx-auto w-full">
-          <div className="w-16 h-16 rounded-full bg-red-50 dark:bg-red-950/30 text-severity-berat flex items-center justify-center">
-            <AlertCircle className="w-8 h-8" aria-hidden="true" />
+        <div className="bg-white dark:bg-[#0D1A2D] rounded-card border border-slate-200/75 dark:border-white/10 shadow-sm p-8 sm:p-10 flex flex-col items-center justify-center text-center gap-4 max-w-xl mx-auto w-full">
+          <div className="w-14 h-14 rounded-full bg-red-50 dark:bg-red-950/30 text-severity-berat flex items-center justify-center">
+            <AlertCircle className="w-7 h-7" aria-hidden="true" />
           </div>
 
           <div className="space-y-1">
-            <h2 className="text-xl font-bold text-navy-deepest">
+            <h2 className="text-lg font-bold text-navy-deepest">
               {isForbidden ? "Akses Ditolak" : "Laporan Tidak Ditemukan"}
             </h2>
             <p className="text-xs text-muted dark:text-[#AFC0D4] max-w-md leading-relaxed">
@@ -192,21 +190,21 @@ export function ReportDetailView({
             </p>
           </div>
 
-          <div className="flex items-center gap-3 pt-2">
+          <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
             <button
               type="button"
               onClick={() => refetch()}
-              className="inline-flex items-center gap-2 bg-canvas dark:bg-[#12233A] hover:bg-gray-200 dark:hover:bg-white/10 text-navy-deepest text-xs font-semibold px-4 py-2.5 rounded-full transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 bg-canvas dark:bg-[#12233A] hover:bg-slate-200 dark:hover:bg-white/10 text-navy-deepest text-xs font-semibold px-4 py-2 rounded-full transition-colors cursor-pointer"
             >
-              <RefreshCw className="w-4 h-4" aria-hidden="true" />
+              <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Coba Lagi</span>
             </button>
 
             <Link
               to={backPath}
-              className="inline-flex items-center gap-2 bg-navy-primary hover:bg-navy-deepest text-white text-xs font-semibold px-5 py-2.5 rounded-full shadow-sm transition-colors"
+              className="inline-flex items-center gap-1.5 bg-navy-primary hover:bg-navy-deepest text-white text-xs font-semibold px-4 py-2 rounded-full shadow-xs transition-colors"
             >
-              <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Kembali ke Laporan</span>
             </Link>
           </div>
@@ -221,14 +219,11 @@ export function ReportDetailView({
   const isKabupaten = roadAuthorityLower === "kabupaten";
   const authorityLabel = formatRoadAuthorityLabel(report.roadAuthority);
 
-  // Determine operational permissions per role
-  let isSeverityAuthorized = false;
+  const isSeverityAuthorized = canVerifyReportSeverity(user, report);
   let isOperationalAuthorized = false;
   let effectiveVillageName = report.villageName;
 
   if (role === "admin_pemdes") {
-    // Admin Pemdes can only operate on Desa roads in their assigned village
-    isSeverityAuthorized = isDesa;
     isOperationalAuthorized = isDesa;
     if (!effectiveVillageName && user?.wilayahId) {
       effectiveVillageName =
@@ -237,15 +232,11 @@ export function ReportDetailView({
           : `Wilayah #${user.wilayahId}`;
     }
   } else if (role === "admin_pu") {
-    // Admin PU can monitor all roads, but only operate on Kabupaten roads
-    isSeverityAuthorized = isKabupaten;
     isOperationalAuthorized = isKabupaten;
     if (!effectiveVillageName) {
       effectiveVillageName = "Kabupaten Indramayu";
     }
   } else if (role === "super_admin") {
-    // Superadmin has global supervision authority
-    isSeverityAuthorized = true;
     isOperationalAuthorized = true;
     if (!effectiveVillageName) {
       effectiveVillageName = "Seluruh Wilayah";
@@ -261,71 +252,64 @@ export function ReportDetailView({
       navigate(backPath, { replace: true });
     } catch (err) {
       setDeleteError(
-        err instanceof Error ? err.message : "Gagal menghapus laporan spam."
+        err instanceof Error ? err.message : "Gagal menghapus laporan spam.",
       );
     }
   };
 
-  // 4. Render Live Unified Detail View
+  // 4. Render Redesigned Unified Detail View
   return (
-    <div className="flex flex-col gap-6 max-w-full">
-      {/* HEADER: Back Button, ID, Wilayah, Authority & Status Badges */}
-      <div className="flex flex-col gap-3">
-        <ReportDetailHeader
-          reportId={report.id}
-          villageName={effectiveVillageName}
-          status={report.status}
-          severity={report.severity}
-          priorityScore={report.priorityScore}
-          backPath={backPath}
-          subtitle={
-            subtitle ||
-            "Data pengamatan citra AI, koordinat spasial, verifikasi pelapor, dan tindak lanjut penanganan teknis."
-          }
-          roadAuthority={report.roadAuthority}
-        />
+    <div className="mx-auto w-full max-w-[1360px] flex flex-col gap-4 sm:gap-5">
+      {/* A. Compact Executive Header */}
+      <ReportDetailHeader
+        reportId={report.id}
+        reportTitle={report.title}
+        createdAt={report.createdAt}
+        villageName={effectiveVillageName}
+        status={report.status}
+        severity={report.severity}
+        severityVerificationStatus={report.severityVerificationStatus}
+        priorityScore={report.priorityScore}
+        backPath={backPath}
+        subtitle={
+          subtitle ||
+          "Ringkasan bukti visual, analisis AI, lokasi spasial, serta kontrol verifikasi dan penanganan."
+        }
+        roadAuthority={report.roadAuthority}
+      />
 
-        {/* Superadmin Moderation Bar */}
-        {role === "super_admin" && (
-          <div className="flex items-center justify-between p-3.5 bg-red-50/70 dark:bg-red-950/20 border border-red-200 dark:border-red-900/40 rounded-2xl">
-            <div className="flex items-center gap-2.5 text-xs text-red-900 dark:text-red-200">
-              <ShieldAlert className="w-4 h-4 text-severity-berat shrink-0" />
-              <span>
-                <strong>Aksi Superadmin:</strong> Jika laporan ini terbukti tidak valid atau spam, Anda dapat menghapusnya secara permanen dari sistem.
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setIsDeleteModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-severity-berat hover:bg-red-700 text-white text-xs font-semibold shadow-xs transition-colors shrink-0 cursor-pointer"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-              <span>Tandai &amp; Hapus Spam</span>
-            </button>
+      {/* Superadmin Moderation Bar */}
+      {role === "super_admin" && (
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 bg-red-50/75 dark:bg-red-950/20 border border-red-200/80 dark:border-red-900/40 rounded-2xl">
+          <div className="flex items-center gap-2 text-xs text-red-900 dark:text-red-200">
+            <ShieldAlert className="w-4 h-4 text-severity-berat shrink-0" aria-hidden="true" />
+            <span>
+              <strong>Moderasi Superadmin:</strong> Hapus laporan secara permanen jika terbukti tidak valid atau spam.
+            </span>
           </div>
-        )}
-      </div>
+          <button
+            type="button"
+            onClick={() => setIsDeleteModalOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-severity-berat hover:bg-red-700 text-white text-xs font-semibold shadow-xs transition-colors shrink-0 cursor-pointer"
+          >
+            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Hapus Spam</span>
+          </button>
+        </div>
+      )}
 
-      {/* DESKTOP CONTENT GRID: col-span-7 (Left) + col-span-5 (Right) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 w-full items-start">
-        {/* LEFT COLUMN: Foto, Deteksi AI, Lokasi Laporan */}
-        <div className="lg:col-span-7 flex flex-col gap-6">
-          {/* Card 1: Foto Kerusakan Jalan (dengan loading state & lightbox) */}
+      {/* B. Proportional Two-Column Layout: Left 7 cols (Visual & Spatial) + Right 5 cols (Info, Actions, Timelines, Chat) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 w-full items-start">
+        {/* LEFT COLUMN (7 cols): 1. Foto, 2. Ringkasan AI, 3. Lokasi */}
+        <div className="lg:col-span-7 flex flex-col gap-4 sm:gap-5 min-w-0">
           <ReportImageCard
+            key={report.imageUrl}
             imageUrl={report.imageUrl}
             title={report.title}
-            detections={report.detections}
           />
 
-          {/* Card 2: Hasil Deteksi AI */}
-          <ReportDetectionCard
-            damageType={report.damageType}
-            detections={report.detections}
-            modelVersion={report.aiModel}
-            confidence={report.aiConfidence}
-          />
+          <ReportDetectionCard ai={report.ai} />
 
-          {/* Card 3: Lokasi Laporan (Peta Leaflet & Koordinat GPS) */}
           <ReportLocationCard
             latitude={report.latitude}
             longitude={report.longitude}
@@ -336,123 +320,134 @@ export function ReportDetailView({
           />
         </div>
 
-        {/* RIGHT COLUMN: Informasi Laporan, Riwayat Status, Penilaian Severity, Update Status, Chat */}
-        <div className="lg:col-span-5 flex flex-col gap-6">
-          {/* Card 1: Informasi Laporan Lengkap */}
+        {/* RIGHT COLUMN (5 cols): 1. Informasi, 2. Verifikasi Keparahan, 3. Update Status, 4. Riwayat Verifikasi, 5. Riwayat Status, 6. Chat */}
+        <div className="lg:col-span-5 flex flex-col gap-4 sm:gap-5 min-w-0">
           <ReportInformationCard report={report} />
 
-          {/* Card 2: Riwayat Perubahan Status (Timeline Audit Trail) */}
-          <ReportStatusHistoryCard reportId={report.id} />
-
-          {/* Card 3: Penilaian Tingkat Keparahan Resmi (Gated) */}
           <ReportSeverityUpdateCard
+            key={report.id}
             reportId={report.id}
-            initialSeverity={report.severity}
+            officialSeverity={report.severity}
+            verificationStatus={report.severityVerificationStatus}
+            verifiedBy={report.severityVerifiedBy}
+            verifiedAt={report.severityVerifiedAt}
+            estimate={report.ai?.severityEstimate}
             isAuthorized={isSeverityAuthorized}
-            authorityLabel={authorityLabel}
           />
 
-          {/* Gated Operational Actions: Status Update & Chat */}
           {isOperationalAuthorized ? (
-            <>
-              {/* Card 3: Update Status Penanganan (dengan ditugaskan_ke & foto bukti) */}
-              <ReportStatusUpdateCard
-                reportId={report.id}
-                initialStatus={report.status}
-                initialHandlingNote={report.handlingNote}
-                initialAssignedTo={report.assignedTo}
-                existingEvidenceUrl={report.repairEvidenceUrl}
-              />
-
-              {/* Card 4: Chat dengan Pelapor */}
-              <ReportChatCard
-                reportId={report.id}
-                reporterName={report.reporterName}
-              />
-            </>
+            <ReportStatusUpdateCard
+              reportId={report.id}
+              initialStatus={report.status}
+              initialHandlingNote={report.handlingNote}
+              initialAssignedTo={report.assignedTo}
+              existingEvidenceUrl={report.repairEvidenceUrl}
+            />
           ) : (
-            /* View-Only Mode Notice for Admin PU viewing outside kabupaten roads */
-            <div className="bg-white dark:bg-[#0D1A2D] rounded-card border border-amber-200 dark:border-amber-900/40 shadow-sm p-6 flex flex-col gap-4">
-              <div className="flex items-center gap-2.5 pb-3 border-b border-gray-100 dark:border-white/10">
-                <div className="w-9 h-9 rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+            <section
+              aria-label="Informasi kewenangan penanganan"
+              className="rounded-2xl sm:rounded-card border border-amber-200/80 dark:border-amber-900/40 bg-white dark:bg-[#0D1A2D] shadow-[0_2px_12px_rgba(2,16,36,0.04)] p-4 sm:p-5 flex flex-col gap-3"
+            >
+              <div className="flex items-center gap-2.5">
+                <span className="grid size-8 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 place-items-center shrink-0">
                   <Lock className="w-4 h-4" aria-hidden="true" />
-                </div>
+                </span>
                 <div>
-                  <h3 className="text-[15px] font-bold text-navy-deepest">
+                  <h3 className="text-sm font-bold text-navy-deepest leading-tight">
                     Di Luar Kewenangan Penanganan
                   </h3>
-                  <p className="text-[12px] text-muted dark:text-[#8FA4BA]">
+                  <p className="text-[11px] text-muted dark:text-[#8FA4BA]">
                     Mode Pantau Saja (View-Only)
                   </p>
                 </div>
               </div>
 
-              <p className="text-[13px] text-navy-deepest dark:text-[#AFC0D4] leading-relaxed">
-                Laporan ini berklasifikasi wewenang{" "}
-                <strong className="text-navy-primary dark:text-blue-pale font-bold">
+              <p className="text-xs text-slate-600 dark:text-[#AFC0D4] leading-relaxed">
+                Laporan ini berklasifikasi{" "}
+                <strong className="text-navy-primary dark:text-blue-pale">
                   {authorityLabel}
                 </strong>
-                . Sesuai regulasi pembagian wewenang infrastruktur jalan, Admin Dinas PUPR Kabupaten hanya memiliki akses pemantauan (view-only). Pembaruan status operasional dan komunikasi tindak lanjut dikelola langsung oleh{" "}
-                <strong className="font-semibold text-navy-deepest dark:text-white">
+                . Pembaruan status operasional dan komunikasi tindak lanjut dikelola oleh{" "}
+                <strong className="text-navy-deepest dark:text-white">
                   {getManagingEntity(report.roadAuthority)}
                 </strong>
                 .
               </p>
+            </section>
+          )}
 
-              <div className="flex items-center gap-2 p-3 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-900/40 text-[12px] text-amber-900 dark:text-amber-300 font-semibold">
-                <ShieldAlert className="w-4 h-4 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden="true" />
-                <span>Laporan ini berada di luar kewenangan update Admin PU.</span>
-              </div>
-            </div>
+          <ReportSeverityHistoryCard reportId={report.id} />
+
+          <ReportStatusHistoryCard
+            reportId={report.id}
+            currentAssignedTo={report.assignedTo}
+          />
+
+          {isOperationalAuthorized && (
+            <ReportChatCard
+              reportId={report.id}
+              reporterName={report.reporterName}
+            />
           )}
         </div>
       </div>
 
       {/* Delete Spam Confirmation Modal (Superadmin Only) */}
-      {role === "super_admin" && isDeleteModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-navy-deepest/50 dark:bg-black/70 backdrop-blur-xs animate-in fade-in duration-200"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="bg-white dark:bg-[#0D1A2D] rounded-3xl border border-red-200 dark:border-red-900/40 shadow-2xl max-w-md w-full p-6 text-center space-y-4">
-            <div className="w-12 h-12 rounded-full bg-red-100 dark:bg-red-950/40 text-severity-berat flex items-center justify-center mx-auto">
-              <Trash2 className="w-6 h-6" />
-            </div>
-            <h3 className="text-lg font-bold text-navy-deepest">
-              Hapus Laporan Spam?
-            </h3>
-            <p className="text-xs text-muted dark:text-[#AFC0D4] leading-relaxed">
-              Laporan <strong>&ldquo;{report.title}&rdquo;</strong> (ID #{report.id}) akan dihapus secara permanen beserta berkas fotonya dari server. Tindakan ini tidak dapat dibatalkan.
-            </p>
-
-            {deleteError && (
-              <p className="text-xs text-severity-berat bg-red-50 dark:bg-red-950/40 p-2.5 rounded-xl">
-                {deleteError}
+      {role === "super_admin" &&
+        isDeleteModalOpen &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overscroll-contain p-4 bg-navy-deepest/50 dark:bg-black/70 backdrop-blur-xs animate-in fade-in duration-200"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-report-heading"
+          >
+            <div className="bg-white dark:bg-[#0D1A2D] rounded-3xl border border-red-200 dark:border-red-900/40 shadow-2xl max-w-md w-full p-6 text-center space-y-4">
+              <div className="w-12 h-12 rounded-full bg-red-100 dark:bg-red-950/40 text-severity-berat flex items-center justify-center mx-auto">
+                <Trash2 className="w-6 h-6" />
+              </div>
+              <h3
+                id="delete-report-heading"
+                className="text-lg font-bold text-navy-deepest"
+              >
+                Hapus Laporan Spam?
+              </h3>
+              <p className="text-xs text-muted dark:text-[#AFC0D4] leading-relaxed">
+                Laporan <strong>&ldquo;{report.title}&rdquo;</strong> (ID #
+                {report.id}) akan dihapus secara permanen beserta berkas fotonya
+                dari server. Tindakan ini tidak dapat dibatalkan.
               </p>
-            )}
 
-            <div className="flex items-center justify-center gap-3 pt-2">
-              <button
-                type="button"
-                onClick={() => setIsDeleteModalOpen(false)}
-                disabled={deleteSpamMutation.isPending}
-                className="px-4 py-2 rounded-full text-xs font-semibold border border-slate-200 text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                onClick={handleDeleteSpam}
-                disabled={deleteSpamMutation.isPending}
-                className="px-5 py-2 rounded-full text-xs font-semibold bg-severity-berat hover:bg-red-700 text-white shadow-xs transition-colors cursor-pointer"
-              >
-                {deleteSpamMutation.isPending ? "Menghapus..." : "Ya, Hapus Spam"}
-              </button>
+              {deleteError && (
+                <p className="text-xs text-severity-berat bg-red-50 dark:bg-red-950/40 p-2.5 rounded-xl">
+                  {deleteError}
+                </p>
+              )}
+
+              <div className="flex items-center justify-center gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsDeleteModalOpen(false)}
+                  disabled={deleteSpamMutation.isPending}
+                  className="px-4 py-2 rounded-full text-xs font-semibold border border-slate-200 text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDeleteSpam}
+                  disabled={deleteSpamMutation.isPending}
+                  className="px-5 py-2 rounded-full text-xs font-semibold bg-severity-berat hover:bg-red-700 text-white shadow-xs transition-colors cursor-pointer"
+                >
+                  {deleteSpamMutation.isPending
+                    ? "Menghapus..."
+                    : "Ya, Hapus Spam"}
+                </button>
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

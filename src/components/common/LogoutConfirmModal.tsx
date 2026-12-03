@@ -19,25 +19,22 @@ export function LogoutConfirmModal({
   if (isLoggingOut) {
     return (
       <div
-        className="fixed inset-0 z-[9999] flex flex-col items-center justify-center bg-gradient-to-br from-[#0077B6] via-[#005F8D] to-[#023E8A] text-white"
+        className="fixed inset-0 z-9999 flex flex-col items-center justify-center bg-linear-to-br from-[#0077B6] via-[#005F8D] to-[#023E8A] text-white"
         aria-live="polite"
       >
         <div className="relative flex items-center justify-center">
-          <div className="absolute h-28 w-28 rounded-3xl bg-white/15 blur-xl animate-pulse" />
-          <div className="relative flex h-24 w-24 items-center justify-center rounded-3xl bg-white p-2.5 shadow-2xl ring-4 ring-white/25">
-            <img
-              src="/logo-roadis.jpg"
-              alt="Logo ROADIS"
-              className="h-full w-full rounded-2xl object-contain"
-            />
-          </div>
+          <div className="pointer-events-none absolute h-28 w-64 rounded-full bg-sky-200/25 blur-3xl animate-logo-aura" />
+          <img
+            src="/Logo-ROADIS.png"
+            alt="Logo ROADIS"
+            className="relative h-28 sm:h-32 w-auto object-contain animate-logo-splash logo-brand-shadow"
+          />
         </div>
-        <h2 className="mt-6 text-xl font-extrabold tracking-wider">ROADIS</h2>
-        <p className="mt-1 text-xs font-medium text-white/80">
+        <p className="mt-3 text-xs sm:text-sm font-medium tracking-wide text-white/85">
           Mengakhiri Sesi...
         </p>
-        <div className="mt-5 h-1 w-36 overflow-hidden rounded-full bg-white/20">
-          <div className="h-full w-1/2 animate-pulse rounded-full bg-white" />
+        <div className="mt-5 h-1.5 w-40 overflow-hidden rounded-full bg-white/20">
+          <div className="h-full w-2/5 rounded-full bg-linear-to-r from-sky-200 via-white to-sky-200 animate-loading-sweep" />
         </div>
       </div>
     );
@@ -54,7 +51,7 @@ export function LogoutConfirmModal({
 
   return (
     <div
-      className="fixed inset-0 z-[9998] flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-9998 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="logout-dialog-title"

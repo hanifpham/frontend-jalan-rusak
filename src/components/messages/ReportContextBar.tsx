@@ -48,7 +48,7 @@ export function ReportContextBar({
   }
 
   // Severity mapping (honest domain data only, no fake AI score)
-  const severity: Severity | undefined = report?.severity;
+  const severity: Severity | null | undefined = report?.severity;
   let severityBadgeClass = "bg-amber-50 text-amber-600 border-amber-200/50";
   let severityLabel = "Sedang";
 

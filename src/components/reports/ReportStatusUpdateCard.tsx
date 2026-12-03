@@ -21,6 +21,38 @@ export interface ReportStatusUpdateCardProps {
   existingEvidenceUrl?: string;
 }
 
+const statusOptions: {
+  value: ReportStatus;
+  label: string;
+  activeClass: string;
+  dotClass: string;
+}[] = [
+  {
+    value: "menunggu",
+    label: "Menunggu",
+    activeClass: "bg-status-menunggu text-white shadow-xs",
+    dotClass: "bg-status-menunggu",
+  },
+  {
+    value: "proses",
+    label: "Proses",
+    activeClass: "bg-status-proses text-white shadow-xs",
+    dotClass: "bg-status-proses",
+  },
+  {
+    value: "selesai",
+    label: "Selesai",
+    activeClass: "bg-status-selesai text-white shadow-xs",
+    dotClass: "bg-status-selesai",
+  },
+  {
+    value: "ditolak",
+    label: "Ditolak",
+    activeClass: "bg-severity-berat text-white shadow-xs",
+    dotClass: "bg-severity-berat",
+  },
+];
+
 export function ReportStatusUpdateCard({
   reportId,
   initialStatus,
@@ -53,19 +85,16 @@ export function ReportStatusUpdateCard({
   const dropzoneMountTimeRef = useRef(Date.now());
   const updateMutation = useUpdateReportStatus();
 
-  // Synchronize initial values when report data changes
   useEffect(() => {
     setSelectedStatus(initialStatus);
     setCatatanAdmin(initialHandlingNote || "");
     setDitugaskanKe(initialAssignedTo || "");
   }, [initialStatus, initialHandlingNote, initialAssignedTo]);
 
-  // Track mount time of dropzone to prevent ghost clicks from unmounting overlays
   useEffect(() => {
     dropzoneMountTimeRef.current = Date.now();
   }, [previewUrl]);
 
-  // Clean up object URL when file changes
   useEffect(() => {
     if (!evidenceFile) {
       setPreviewUrl(null);
@@ -79,44 +108,29 @@ export function ReportStatusUpdateCard({
     };
   }, [evidenceFile]);
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    // File validation: Type and Size (5 MB max)
+  const validateAndSetFile = (file: File) => {
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
       setValidationError("Format file harus berupa JPG, PNG, atau WEBP.");
       return;
     }
-
     if (file.size > 5 * 1024 * 1024) {
       setValidationError("Ukuran foto maksimal adalah 5 MB.");
       return;
     }
-
     setValidationError(null);
     setEvidenceFile(file);
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) validateAndSetFile(file);
   };
 
   const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     e.stopPropagation();
-
     const file = e.dataTransfer.files?.[0];
-    if (!file) return;
-
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      setValidationError("Format file harus berupa JPG, PNG, atau WEBP.");
-      return;
-    }
-
-    if (file.size > 5 * 1024 * 1024) {
-      setValidationError("Ukuran foto maksimal adalah 5 MB.");
-      return;
-    }
-
-    setValidationError(null);
-    setEvidenceFile(file);
+    if (file) validateAndSetFile(file);
   };
 
   const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
@@ -141,7 +155,6 @@ export function ReportStatusUpdateCard({
 
   const handleDropzoneClick = (e: React.MouseEvent) => {
     if (e.defaultPrevented) return;
-    // Ignore clicks that fire within 350ms of dropzone mounting to prevent ghost clicks
     if (Date.now() - dropzoneMountTimeRef.current < 350) return;
     fileInputRef.current?.click();
   };
@@ -151,7 +164,6 @@ export function ReportStatusUpdateCard({
     setValidationError(null);
     setSuccessFeedback(null);
 
-    // State Machine validations matching backend update_controller
     if (isCompletedLocked && selectedStatus !== "selesai") {
       setValidationError(
         "Laporan yang sudah selesai bersifat final dan tidak dapat diubah statusnya.",
@@ -166,8 +178,6 @@ export function ReportStatusUpdateCard({
       return;
     }
 
-    // Business rule validation:
-    // If status is "selesai", handling note and repair evidence are required by business rule.
     if (selectedStatus === "selesai") {
       if (!catatanAdmin.trim()) {
         setValidationError(
@@ -175,7 +185,6 @@ export function ReportStatusUpdateCard({
         );
         return;
       }
-
       if (!evidenceFile && !existingEvidenceUrl) {
         setValidationError(
           "Foto bukti perbaikan wajib diunggah sebelum laporan dapat ditandai Selesai.",
@@ -184,14 +193,11 @@ export function ReportStatusUpdateCard({
       }
     }
 
-    // If status is "ditolak", rejection reason (catatan_admin) is required. foto_bukti is NOT required.
-    if (selectedStatus === "ditolak") {
-      if (!catatanAdmin.trim()) {
-        setValidationError(
-          "Alasan penolakan wajib diisi sebelum laporan dapat ditolak.",
-        );
-        return;
-      }
+    if (selectedStatus === "ditolak" && !catatanAdmin.trim()) {
+      setValidationError(
+        "Alasan penolakan wajib diisi sebelum laporan dapat ditolak.",
+      );
+      return;
     }
 
     try {
@@ -209,7 +215,6 @@ export function ReportStatusUpdateCard({
         fileInputRef.current.value = "";
       }
 
-      // Auto dismiss success feedback after 5 seconds
       setTimeout(() => {
         setSuccessFeedback(null);
       }, 5000);
@@ -223,170 +228,109 @@ export function ReportStatusUpdateCard({
   };
 
   return (
-    <div className="bg-white dark:bg-[#0D1A2D] rounded-card border border-blue-pale/40 dark:border-[rgba(193,232,255,0.12)] shadow-sm p-6 flex flex-col gap-5">
-      {/* Header: Edit Icon + Title & Admin Badge */}
-      <div className="flex items-center justify-between border-b border-gray-100 dark:border-white/10 pb-4">
-        <div className="flex items-center gap-2">
-          <Edit3
-            className="w-5 h-5 text-navy-primary dark:text-blue-pale"
-            aria-hidden="true"
-          />
-          <h2 className="text-[17px] font-bold text-navy-deepest">
+    <section
+      aria-label="Update status penanganan"
+      className="rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#0D1A2D] shadow-[0_1px_3px_rgba(2,16,36,0.04),0_4px_16px_rgba(2,16,36,0.03)] dark:shadow-black/20 p-4 sm:p-5 flex flex-col gap-3.5"
+    >
+      {/* Single-line Crisp Card Header */}
+      <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-white/10">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="grid size-7 place-items-center rounded-lg bg-navy-primary/8 dark:bg-blue-pale/12 text-navy-primary dark:text-blue-pale shrink-0">
+            <Edit3 className="w-4 h-4" aria-hidden="true" />
+          </span>
+          <h2 className="text-sm sm:text-[15px] font-bold text-navy-deepest truncate">
             Update Status Penanganan
           </h2>
         </div>
 
-        <span
-          className="inline-flex items-center gap-1 bg-canvas dark:bg-[#12233A] text-navy-primary dark:text-blue-pale border border-blue-pale/40 dark:border-white/10 px-3 py-1 rounded-full text-[11px] font-bold select-none"
-          title="Tingkat Otoritas"
-        >
+        <span className="inline-flex items-center rounded-full bg-canvas dark:bg-white/5 border border-slate-200/70 dark:border-white/10 px-2.5 py-0.5 text-[11px] font-bold text-navy-primary dark:text-blue-pale select-none shrink-0">
           {authorityBadgeLabel}
         </span>
       </div>
 
-      <form onSubmit={handleSubmit} className="flex flex-col gap-5">
-        {/* State Machine Status Notice */}
+      <form onSubmit={handleSubmit} className="flex flex-col gap-3">
         {isCompletedLocked && (
-          <div className="p-3.5 bg-emerald-50/80 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900/40 rounded-2xl flex items-start gap-2.5 text-xs text-status-selesai">
-            <CheckCircle className="w-4 h-4 shrink-0 mt-0.5" />
-            <div className="leading-relaxed">
-              <strong>Status Final:</strong> Laporan ini telah berstatus <strong>Selesai</strong>. Sesuai aturan sistem, status laporan yang telah selesai tidak dapat diubah kembali.
-            </div>
+          <div className="p-2.5 bg-emerald-50/80 dark:bg-emerald-950/20 border border-emerald-200/80 dark:border-emerald-900/40 rounded-xl flex items-start gap-2 text-xs text-status-selesai">
+            <CheckCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+            <p className="leading-relaxed">
+              <strong>Status Final:</strong> Laporan berstatus <strong>Selesai</strong> tidak dapat diubah kembali.
+            </p>
           </div>
         )}
 
         {isRejected && (
-          <div className="p-3 bg-amber-50/80 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/40 rounded-2xl flex items-start gap-2.5 text-xs text-amber-800 dark:text-amber-200">
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-            <div className="leading-relaxed">
-              <strong>Catatan Alur:</strong> Laporan yang ditolak tidak dapat langsung diselesaikan. Pindahkan status ke <strong>Proses</strong> terlebih dahulu sebelum menandai selesai.
-            </div>
+          <div className="p-2.5 bg-amber-50/80 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-900/40 rounded-xl flex items-start gap-2 text-xs text-amber-800 dark:text-amber-200">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+            <p className="leading-relaxed">
+              Laporan yang ditolak harus dipindahkan ke <strong>Proses</strong> terlebih dahulu sebelum ditandai Selesai.
+            </p>
           </div>
         )}
 
-        {/* Status Selector: 4 Pill Buttons */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-1.5 bg-canvas dark:bg-[#07111F] rounded-2xl border border-blue-pale/40 dark:border-white/10">
-          {/* Menunggu */}
-          <button
-            type="button"
-            disabled={isCompletedLocked}
-            onClick={() => {
-              if (isCompletedLocked) return;
-              setSelectedStatus("menunggu");
-              setValidationError(null);
-            }}
-            className={cn(
-              "flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-[12px] font-bold transition-all select-none",
-              isCompletedLocked ? "opacity-50 cursor-not-allowed" : "cursor-pointer",
-              selectedStatus === "menunggu"
-                ? "bg-status-menunggu text-white shadow-xs"
-                : "text-muted dark:text-[#8FA4BA] hover:bg-white dark:hover:bg-white/10 hover:text-navy-deepest",
-            )}
+        {/* 1. Pilihan Status */}
+        <div className="flex flex-col gap-1.5">
+          <span className="text-xs font-bold text-navy-deepest">
+            Status Penanganan
+          </span>
+          <div
+            className="grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 bg-canvas dark:bg-[#07111F] rounded-xl border border-slate-200/75 dark:border-white/10"
+            role="radiogroup"
+            aria-label="Pilihan status penanganan"
           >
-            <span
-              className={cn(
-                "w-2 h-2 rounded-full",
-                selectedStatus === "menunggu"
-                  ? "bg-white"
-                  : "bg-status-menunggu",
-              )}
-              aria-hidden="true"
-            />
-            <span>Menunggu</span>
-          </button>
-
-          {/* Proses */}
-          <button
-            type="button"
-            disabled={isCompletedLocked}
-            onClick={() => {
-              if (isCompletedLocked) return;
-              setSelectedStatus("proses");
-              setValidationError(null);
-            }}
-            className={cn(
-              "flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-[12px] font-bold transition-all select-none",
-              isCompletedLocked ? "opacity-50 cursor-not-allowed" : "cursor-pointer",
-              selectedStatus === "proses"
-                ? "bg-status-proses text-white shadow-xs"
-                : "text-muted dark:text-[#8FA4BA] hover:bg-white dark:hover:bg-white/10 hover:text-navy-deepest",
-            )}
-          >
-            <span
-              className={cn(
-                "w-2 h-2 rounded-full",
-                selectedStatus === "proses" ? "bg-white" : "bg-status-proses",
-              )}
-              aria-hidden="true"
-            />
-            <span>Proses</span>
-          </button>
-
-          {/* Selesai */}
-          <button
-            type="button"
-            disabled={isCompletedLocked || isRejected}
-            title={isRejected ? "Laporan yang ditolak tidak dapat langsung diselesaikan" : undefined}
-            onClick={() => {
-              if (isCompletedLocked || isRejected) return;
-              setSelectedStatus("selesai");
-              setValidationError(null);
-            }}
-            className={cn(
-              "flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-[12px] font-bold transition-all select-none",
-              isCompletedLocked || isRejected ? "opacity-50 cursor-not-allowed" : "cursor-pointer",
-              selectedStatus === "selesai"
-                ? "bg-status-selesai text-white shadow-xs"
-                : "text-muted dark:text-[#8FA4BA] hover:bg-white dark:hover:bg-white/10 hover:text-navy-deepest",
-            )}
-          >
-            <span
-              className={cn(
-                "w-2 h-2 rounded-full",
-                selectedStatus === "selesai" ? "bg-white" : "bg-status-selesai",
-              )}
-              aria-hidden="true"
-            />
-            <span>Selesai</span>
-          </button>
-
-          {/* Ditolak */}
-          <button
-            type="button"
-            disabled={isCompletedLocked}
-            onClick={() => {
-              if (isCompletedLocked) return;
-              setSelectedStatus("ditolak");
-              setValidationError(null);
-            }}
-            className={cn(
-              "flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-[12px] font-bold transition-all select-none",
-              isCompletedLocked ? "opacity-50 cursor-not-allowed" : "cursor-pointer",
-              selectedStatus === "ditolak"
-                ? "bg-severity-berat text-white shadow-xs"
-                : "text-muted dark:text-[#8FA4BA] hover:bg-white dark:hover:bg-white/10 hover:text-navy-deepest",
-            )}
-          >
-            <span
-              className={cn(
-                "w-2 h-2 rounded-full",
-                selectedStatus === "ditolak" ? "bg-white" : "bg-severity-berat",
-              )}
-              aria-hidden="true"
-            />
-            <span>Ditolak</span>
-          </button>
+            {statusOptions.map((opt) => {
+              const isDisabled =
+                isCompletedLocked || (isRejected && opt.value === "selesai");
+              const isSelected = selectedStatus === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={isSelected}
+                  disabled={isDisabled}
+                  title={
+                    isRejected && opt.value === "selesai"
+                      ? "Laporan yang ditolak tidak dapat langsung diselesaikan"
+                      : undefined
+                  }
+                  onClick={() => {
+                    if (isDisabled) return;
+                    setSelectedStatus(opt.value);
+                    setValidationError(null);
+                  }}
+                  className={cn(
+                    "flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-xs font-bold transition-all select-none",
+                    isDisabled
+                      ? "opacity-45 cursor-not-allowed"
+                      : "cursor-pointer",
+                    isSelected
+                      ? opt.activeClass
+                      : "text-muted dark:text-[#8FA4BA] hover:bg-white dark:hover:bg-white/10 hover:text-navy-deepest",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "w-2 h-2 rounded-full shrink-0",
+                      isSelected ? "bg-white" : opt.dotClass,
+                    )}
+                    aria-hidden="true"
+                  />
+                  <span>{opt.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        {/* Pihak yang Ditugaskan (Pelaksana Penanganan) */}
-        <div className="flex flex-col gap-2">
+        {/* 2. Pihak yang Ditugaskan */}
+        <div className="flex flex-col gap-1">
           <label
             htmlFor="ditugaskan-ke"
-            className="text-[13px] font-bold text-navy-deepest flex items-center justify-between"
+            className="text-xs font-bold text-navy-deepest flex items-center justify-between"
           >
-            <span>Pihak yang Ditugaskan (Pelaksana)</span>
+            <span>Pihak yang Ditugaskan</span>
             <span className="text-[11px] font-normal text-muted dark:text-[#8FA4BA]">
-              Maks. 150 karakter
+              Opsional
             </span>
           </label>
           <input
@@ -398,64 +342,68 @@ export function ReportStatusUpdateCard({
             onChange={(e) => setDitugaskanKe(e.target.value)}
             placeholder={
               isPU
-                ? "Misal: UPTD Pengawasan Jalan Dinas PU Indramayu, Tim Bina Marga..."
-                : "Misal: Tim Pemeliharaan Desa, Kaur Pembangunan..."
+                ? "Misal: Tim Bina Marga Dinas PU Indramayu"
+                : "Misal: Tim Sarpras Pemdes, Kaur Pembangunan"
             }
-            className="w-full bg-white dark:bg-[#12233A] border border-blue-pale/50 dark:border-white/10 rounded-xl px-3 py-2.5 text-[13px] text-navy-deepest placeholder:text-muted/60 dark:placeholder:text-[#8FA4BA]/60 focus:outline-none focus:border-navy-primary focus:ring-1 focus:ring-navy-primary transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+            className="w-full bg-white dark:bg-[#12233A] border border-slate-200/85 dark:border-white/10 rounded-xl px-3 py-2 text-xs text-navy-deepest placeholder:text-muted/60 dark:placeholder:text-[#8FA4BA]/60 focus:outline-none focus:border-navy-primary focus:ring-1 focus:ring-navy-primary transition-all disabled:opacity-50 disabled:cursor-not-allowed"
           />
         </div>
 
-        {/* Catatan Penanganan / Alasan Penolakan Textarea */}
-        <div className="flex flex-col gap-2">
+        {/* 3. Catatan Penanganan */}
+        <div className="flex flex-col gap-1">
           <label
             htmlFor="catatan-penanganan"
-            className="text-[13px] font-bold text-navy-deepest flex items-center justify-between"
+            className="text-xs font-bold text-navy-deepest flex items-center justify-between"
           >
             <span>
-              {selectedStatus === "ditolak" ? "Alasan Penolakan" : "Catatan Penanganan"}{" "}
-              {(selectedStatus === "selesai" || selectedStatus === "ditolak") && (
+              {selectedStatus === "ditolak"
+                ? "Alasan Penolakan"
+                : "Catatan Penanganan"}{" "}
+              {(selectedStatus === "selesai" ||
+                selectedStatus === "ditolak") && (
                 <span className="text-severity-berat">*</span>
               )}
             </span>
             <span className="text-[11px] font-normal text-muted dark:text-[#8FA4BA]">
               {selectedStatus === "ditolak"
-                ? "Wajib diisi saat menolak"
-                : isPU
-                  ? "Rencana tindak lanjut PU"
-                  : "Rencana aksi desa"}
+                ? "Wajib saat menolak"
+                : selectedStatus === "selesai"
+                  ? "Wajib saat selesai"
+                  : "Rencana / progres"}
             </span>
           </label>
           <textarea
             id="catatan-penanganan"
-            rows={3}
+            rows={2}
             value={catatanAdmin}
             onChange={(e) => setCatatanAdmin(e.target.value)}
             placeholder={
               selectedStatus === "ditolak"
-                ? "Masukkan alasan penolakan laporan (misal: Laporan tidak valid, duplikat, atau lokasi tidak ditemukan)..."
+                ? "Jelaskan alasan penolakan laporan..."
                 : isPU
-                  ? "Masukkan rencana tindakan (misal: Dijadwalkan survei teknis dan penambalan oleh Tim Bina Marga Dinas PU)..."
-                  : "Masukkan rencana tindakan (misal: Dijadwalkan pengurukan dan penambalan cold-mix besok pagi oleh Tim Sarpras Pemdes)..."
+                  ? "Masukkan rencana atau progres penanganan oleh Tim Dinas PU..."
+                  : "Masukkan rencana atau progres penanganan oleh Tim Pemdes..."
             }
-            className="w-full bg-white dark:bg-[#12233A] border border-blue-pale/50 dark:border-white/10 rounded-xl p-3 text-[13px] text-navy-deepest placeholder:text-muted/60 dark:placeholder:text-[#8FA4BA]/60 focus:outline-none focus:border-navy-primary focus:ring-1 focus:ring-navy-primary transition-all resize-y"
+            className="w-full bg-white dark:bg-[#12233A] border border-slate-200/85 dark:border-white/10 rounded-xl px-3 py-2 text-xs text-navy-deepest placeholder:text-muted/60 dark:placeholder:text-[#8FA4BA]/60 focus:outline-none focus:border-navy-primary focus:ring-1 focus:ring-navy-primary transition-all resize-y"
           />
         </div>
 
-        {/* Foto Bukti Perbaikan */}
-        <div className="flex flex-col gap-2">
-          <label className="text-[13px] font-bold text-navy-deepest flex items-center justify-between">
+        {/* 4. Foto Bukti Perbaikan */}
+        <div className="flex flex-col gap-1.5">
+          <div className="text-xs font-bold text-navy-deepest flex items-center justify-between">
             <span>
               Foto Bukti Perbaikan{" "}
               {selectedStatus === "selesai" && (
                 <span className="text-severity-berat">*</span>
               )}
             </span>
-            <span className="text-[11px] font-normal text-muted">
-              {selectedStatus === "selesai" ? "Wajib saat Selesai" : "Opsional"}
+            <span className="text-[11px] font-normal text-muted dark:text-[#8FA4BA]">
+              {selectedStatus === "selesai"
+                ? "Wajib saat Selesai"
+                : "Opsional · Maks. 5 MB"}
             </span>
-          </label>
+          </div>
 
-          {/* Hidden Native File Input */}
           <input
             ref={fileInputRef}
             type="file"
@@ -465,50 +413,48 @@ export function ReportStatusUpdateCard({
             id="evidence-file-input"
           />
 
-          {/* Display Existing Evidence if available and no new file selected */}
           {!previewUrl && existingEvidenceUrl && (
-            <div className="p-3 bg-canvas/70 dark:bg-[#12233A] rounded-2xl border border-blue-pale/40 dark:border-white/10 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
+            <div className="p-2.5 bg-canvas/70 dark:bg-[#12233A] rounded-xl border border-slate-200/70 dark:border-white/10 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
                 <img
                   src={existingEvidenceUrl}
                   alt="Bukti perbaikan tersimpan"
-                  className="w-12 h-12 rounded-xl object-cover ring-1 ring-blue-pale/60 dark:ring-white/20 shrink-0"
+                  className="w-10 h-10 rounded-lg object-cover ring-1 ring-slate-200 dark:ring-white/15 shrink-0"
                 />
                 <div className="min-w-0">
                   <p className="text-xs font-semibold text-navy-deepest truncate">
                     Foto Bukti Tersimpan
                   </p>
-                  <p className="text-[11px] text-status-selesai flex items-center gap-1 mt-0.5 font-medium">
-                    <CheckCircle className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Sudah diunggah ke sistem</span>
+                  <p className="text-[11px] text-status-selesai flex items-center gap-1 font-medium">
+                    <CheckCircle className="w-3 h-3" aria-hidden="true" />
+                    <span>Sudah diunggah</span>
                   </p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="text-[11px] font-semibold text-navy-primary dark:text-blue-pale hover:text-navy-deepest dark:hover:text-white bg-white dark:bg-[#0D1A2D] border border-blue-pale/50 dark:border-white/10 px-3 py-1.5 rounded-full hover:bg-canvas dark:hover:bg-white/5 transition-colors shrink-0 cursor-pointer"
+                className="text-[11px] font-semibold text-navy-primary dark:text-blue-pale bg-white dark:bg-[#0D1A2D] border border-slate-200/80 dark:border-white/10 px-3 py-1 rounded-full hover:bg-canvas dark:hover:bg-white/10 transition-colors shrink-0 cursor-pointer"
               >
                 Ganti Foto
               </button>
             </div>
           )}
 
-          {/* New Selected File Preview */}
           {previewUrl && evidenceFile && (
-            <div className="p-3 bg-canvas/70 dark:bg-[#12233A] rounded-2xl border border-blue-pale/40 dark:border-white/10 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
+            <div className="p-2.5 bg-canvas/70 dark:bg-[#12233A] rounded-xl border border-slate-200/70 dark:border-white/10 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
                 <img
                   src={previewUrl}
                   alt="Pratinjau bukti perbaikan"
-                  className="w-12 h-12 rounded-xl object-cover ring-1 ring-blue-pale/60 dark:ring-white/20 shrink-0"
+                  className="w-10 h-10 rounded-lg object-cover ring-1 ring-slate-200 dark:ring-white/15 shrink-0"
                 />
                 <div className="min-w-0">
                   <p className="text-xs font-semibold text-navy-deepest truncate">
                     {evidenceFile.name}
                   </p>
                   <p className="text-[11px] text-muted dark:text-[#AFC0D4]">
-                    {(evidenceFile.size / 1024).toFixed(0)} KB • Siap diunggah
+                    {(evidenceFile.size / 1024).toFixed(0)} KB · Siap diunggah
                   </p>
                 </div>
               </div>
@@ -519,22 +465,21 @@ export function ReportStatusUpdateCard({
                   e.stopPropagation();
                 }}
                 onClick={handleRemoveFile}
-                className="w-8 h-8 rounded-full bg-white dark:bg-[#0D1A2D] hover:bg-red-50 dark:hover:bg-red-950/30 text-muted dark:text-[#8FA4BA] hover:text-severity-berat flex items-center justify-center border border-gray-200 dark:border-white/10 transition-colors shrink-0 cursor-pointer"
+                className="w-7 h-7 rounded-full bg-white dark:bg-[#0D1A2D] hover:bg-red-50 dark:hover:bg-red-950/30 text-muted hover:text-severity-berat flex items-center justify-center border border-slate-200 dark:border-white/10 transition-colors shrink-0 cursor-pointer"
                 title="Batalkan foto"
                 aria-label="Batalkan foto"
               >
-                <X className="w-4 h-4" aria-hidden="true" />
+                <X className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             </div>
           )}
 
-          {/* Drag & Drop Upload Zone (when no new file selected) */}
           {!previewUrl && (
             <div
               onDrop={handleDrop}
               onDragOver={handleDragOver}
               onClick={handleDropzoneClick}
-              className="border-2 border-dashed border-blue-pale/70 dark:border-white/20 hover:border-navy-primary/60 dark:hover:border-white/40 rounded-2xl p-5 flex flex-col items-center justify-center gap-2 bg-canvas/40 dark:bg-[#12233A]/40 hover:bg-canvas dark:hover:bg-[#12233A] transition-colors cursor-pointer text-center select-none"
+              className="border border-dashed border-slate-300 dark:border-white/20 hover:border-navy-primary/60 dark:hover:border-blue-pale/50 rounded-xl px-3.5 py-2.5 flex items-center gap-3 bg-canvas/45 dark:bg-white/4 hover:bg-canvas dark:hover:bg-white/8 transition-colors cursor-pointer select-none"
               role="button"
               tabIndex={0}
               onKeyDown={(e) => {
@@ -544,65 +489,45 @@ export function ReportStatusUpdateCard({
               }}
               aria-label="Unggah foto bukti perbaikan"
             >
-              <div className="w-10 h-10 rounded-full bg-blue-pale/40 flex items-center justify-center text-blue-medium">
-                <CloudUpload className="w-5 h-5" aria-hidden="true" />
-              </div>
-              <div className="text-[13px] font-semibold text-navy-deepest">
-                Klik atau seret foto bukti perbaikan ke sini
-              </div>
-              <span className="text-[11px] text-muted">
-                Format JPG, PNG (Maks 5 MB)
+              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-blue-pale/35 dark:bg-blue-medium/20 text-navy-primary dark:text-blue-pale">
+                <CloudUpload className="w-4 h-4" aria-hidden="true" />
               </span>
+              <div className="min-w-0 text-left">
+                <p className="text-xs font-semibold text-navy-deepest truncate">
+                  Klik atau seret foto bukti perbaikan
+                </p>
+                <p className="text-[11px] text-muted dark:text-[#8FA4BA]">
+                  JPG, PNG, WEBP · Maks. 5 MB
+                </p>
+              </div>
             </div>
-          )}
-
-          {/* Subtext Note */}
-          {selectedStatus === "selesai" && (
-            <span className="text-[11px] text-muted/90 italic flex items-center gap-1.5 mt-0.5">
-              <CheckCircle
-                className="w-3.5 h-3.5 text-navy-primary shrink-0"
-                aria-hidden="true"
-              />
-              <span>
-                Foto bukti perbaikan wajib diunggah sebelum laporan dapat ditandai
-                Selesai.
-              </span>
-            </span>
           )}
         </div>
 
-        {/* Validation Error Banner */}
         {validationError && (
-          <div className="p-3 bg-red-50 border border-red-200 text-severity-berat rounded-xl text-xs flex items-start gap-2">
-            <AlertCircle
-              className="w-4 h-4 shrink-0 mt-0.5"
-              aria-hidden="true"
-            />
+          <div className="p-2.5 bg-red-50 dark:bg-red-950/30 border border-red-200/80 dark:border-red-900/40 text-severity-berat dark:text-red-300 rounded-xl text-xs flex items-start gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
             <p className="leading-snug">{validationError}</p>
           </div>
         )}
 
-        {/* Success Feedback Banner */}
         {successFeedback && (
-          <div className="p-3 bg-emerald-50 border border-emerald-200 text-status-selesai rounded-xl text-xs flex items-start gap-2">
-            <CheckCircle
-              className="w-4 h-4 shrink-0 mt-0.5"
-              aria-hidden="true"
-            />
+          <div className="p-2.5 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-900/40 text-status-selesai rounded-xl text-xs flex items-start gap-2">
+            <CheckCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
             <p className="leading-snug font-medium">{successFeedback}</p>
           </div>
         )}
 
-        {/* Submit Action Button */}
+        {/* 5. Submit */}
         <button
           type="submit"
           disabled={updateMutation.isPending}
-          className="w-full bg-navy-primary hover:bg-navy-deepest text-white font-bold text-[14px] py-3 px-6 rounded-full shadow-md transition-all active:scale-98 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 select-none"
+          className="w-full bg-navy-primary hover:bg-navy-deepest text-white font-bold text-xs sm:text-[13px] py-2.5 px-5 rounded-full shadow-xs transition-all active:scale-98 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 select-none"
         >
           {updateMutation.isPending ? (
             <>
               <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-              <span>Menyimpan Perubahan...</span>
+              <span>Menyimpan Perubahan…</span>
             </>
           ) : (
             <>
@@ -612,7 +537,7 @@ export function ReportStatusUpdateCard({
           )}
         </button>
       </form>
-    </div>
+    </section>
   );
 }
 

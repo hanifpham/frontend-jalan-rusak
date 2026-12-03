@@ -1,14 +1,26 @@
+import { toChatItems, type ChatMessageEvent } from '@/components/messages/chatMessages';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/services/api/client';
 import { useAuth } from '@/features/auth/useAuth';
 import {
   type Report,
   type ReportStatus,
-  type Severity,
+  type SeverityFilter,
   type RoadAuthority,
   type AdminMapReport,
   type BackendMapReportItem,
 } from '@/types/domain';
+import {
+  matchesSeverityFilter,
+  normalizeReportAI,
+  normalizeReportSeverity,
+  severityDecisionSchema,
+  severityHistorySchema,
+  severityUpdateResponseSchema,
+  type BackendReportAI,
+  type BackendReportSeverity,
+  type SeverityDecisionPayload,
+} from './reportSeverity';
 
 export interface BackendTrendItem {
   name: string;
@@ -32,8 +44,9 @@ export interface BackendDashboardStatsResponse {
   };
 }
 
-export interface BackendLaporanItem {
+export interface BackendLaporanItem extends BackendReportSeverity, BackendReportAI {
   ID: number;
+  id?: number;
   CreatedAt: string;
   UpdatedAt: string;
   user_id: number;
@@ -55,9 +68,6 @@ export interface BackendLaporanItem {
   longitude: number;
   image_url: string;
   tipe_kerusakan: string;
-  severity?: string;
-  ai_model?: string;
-  ai_confidence?: number;
   status: string;
   ditugaskan_ke: string;
   foto_bukti: string;
@@ -75,17 +85,9 @@ export interface BackendLaporanResponse {
  * Normalizes backend LaporanKerusakan model into the frontend domain Report model.
  */
 export function normalizeBackendReport(item: BackendLaporanItem): Report {
-  let severity: Severity = 'belum_dinilai';
-  const rawSev = (item.severity || '').toLowerCase();
-  if (rawSev === 'ringan' || rawSev === 'sedang' || rawSev === 'berat') {
-    severity = rawSev;
-  } else {
-    severity = 'belum_dinilai';
-  }
-
   const rawStatus = item.status ? String(item.status).toLowerCase() : 'menunggu';
   const normalizedStatus = (rawStatus as ReportStatus) || 'menunggu';
-  const reportId = item.ID ?? (item as unknown as { id?: number }).id ?? 0;
+  const reportId = item.ID ?? item.id ?? 0;
 
   let roadAuthority: RoadAuthority = 'tidak_teridentifikasi';
   const jenisLower = (item.jenis_jalan || '').toLowerCase();
@@ -113,7 +115,10 @@ export function normalizeBackendReport(item: BackendLaporanItem): Report {
     updatedAt: item.UpdatedAt,
     roadAuthority,
     damageType: item.tipe_kerusakan,
-    severity,
+    ...normalizeReportSeverity(item),
+    severityVerifiedBy: item.severity_verified_by,
+    severityVerifiedAt: item.severity_verified_at,
+    severityLegacy: item.severity_legacy,
     roadName: item.wilayah?.nama ? `Desa ${item.wilayah.nama}` : undefined,
     handlingNote: item.catatan_admin,
     assignedTo: item.ditugaskan_ke,
@@ -121,8 +126,7 @@ export function normalizeBackendReport(item: BackendLaporanItem): Report {
     reporterName: item.user?.name,
     reporterEmail: item.user?.email,
     villageName: item.wilayah?.nama,
-    aiModel: item.ai_model,
-    aiConfidence: item.ai_confidence,
+    ai: normalizeReportAI(item),
   };
 }
 
@@ -141,6 +145,31 @@ export function useAdminDashboardStats() {
   });
 }
 
+const severityBuckets = ['belum_dinilai', 'ringan', 'sedang', 'berat'] as const;
+
+export function useAdminSeverityStats() {
+  const { user, role } = useAuth();
+  const jenisJalan = role === 'admin_pu' ? 'kabupaten' : undefined;
+  return useQuery({
+    queryKey: ['admin', 'dashboard', 'severity', { userId: user?.id, role, wilayahId: user?.wilayahId }],
+    queryFn: async ({ signal }) => {
+      // Phase 02A persists official severity only for verified reports. The existing
+      // list filter gives the full scoped count without downloading every page.
+      return Promise.all(severityBuckets.map(async (severity) => {
+        const params = { severity, limit: 1, ...(jenisJalan && { jenis_jalan: jenisJalan }) };
+        const response = await apiClient.get<BackendLaporanResponse>('/admin/laporan', { params, signal });
+        if (!Number.isSafeInteger(response.total) || response.total < 0 || !Array.isArray(response.data) ||
+          response.data.length !== Math.min(response.total, 1) ||
+          response.data.some((report) => !matchesSeverityFilter(normalizeReportSeverity(report), severity))) {
+          throw new Error('Data statistik keparahan belum tersedia.');
+        }
+        return { severity, count: response.total };
+      }));
+    },
+    enabled: Boolean(user?.id && role && role !== 'warga'),
+  });
+}
+
 /**
  * Hook to fetch verified reports from GET /api/admin/laporan
  */
@@ -150,7 +179,7 @@ export function useAdminLaporan(options?: {
   limit?: number;
   page?: number;
   jenis_jalan?: string;
-  severity?: string;
+  severity?: SeverityFilter;
   wilayah_id?: number | string;
   start_date?: string;
   end_date?: string;
@@ -294,10 +323,7 @@ export function useUpdateReportStatus() {
   });
 }
 
-export interface UpdateReportSeverityPayload {
-  id: number | string;
-  severity: Severity;
-}
+type UpdateReportSeverityPayload = SeverityDecisionPayload & { id: number };
 
 /**
  * Hook to update official report severity via PUT /api/admin/laporan/:id/severity
@@ -306,28 +332,40 @@ export function useUpdateReportSeverity() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (payload: UpdateReportSeverityPayload) => {
-      const response = await apiClient.put<{
-        status: string;
-        message: string;
-        data: BackendLaporanItem;
-      }>(`/admin/laporan/${payload.id}/severity`, {
-        severity: payload.severity,
-      });
+    mutationFn: async ({ id, ...decision }: UpdateReportSeverityPayload) => {
+      const request = severityDecisionSchema.parse(decision);
+      const response = await apiClient.put<unknown>(`/admin/laporan/${id}/severity`, request);
+      const result = severityUpdateResponseSchema.safeParse(response);
+      if (!result.success || result.data.data.ID !== id) {
+        throw new Error('Respons verifikasi tidak dapat dibaca. Periksa riwayat sebelum mencoba lagi.');
+      }
+      return result.data.data;
+    },
+    onSettled: async () => {
+      // Refresh even after a network error because the server may have committed.
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['admin', 'laporan'] }),
+        queryClient.invalidateQueries({ queryKey: ['admin', 'dashboard'] }),
+        queryClient.invalidateQueries({ queryKey: ['admin', 'map'] }),
+      ]);
+    },
+  });
+}
 
-      return response;
+export function useAdminSeverityHistory(reportId: number) {
+  const { user, role } = useAuth();
+  return useQuery({
+    queryKey: ['admin', 'laporan', 'severity-history', reportId, user?.id, role, user?.wilayahId],
+    queryFn: async ({ signal }) => {
+      const response = await apiClient.get<unknown>(`/admin/laporan/${reportId}/severity-history`, { signal });
+      const parsed = severityHistorySchema.safeParse(response);
+      if (!parsed.success || parsed.data.total !== parsed.data.data.length ||
+        parsed.data.data.some((entry) => entry.laporan_id !== reportId)) {
+        throw new Error('Respons riwayat verifikasi tidak dapat dibaca.');
+      }
+      return parsed.data.data;
     },
-    onSuccess: (_, variables) => {
-      queryClient.invalidateQueries({ queryKey: ['admin', 'laporan'] });
-      queryClient.invalidateQueries({ queryKey: ['admin', 'dashboard'] });
-      queryClient.invalidateQueries({ queryKey: ['admin', 'map'] });
-      queryClient.invalidateQueries({
-        queryKey: ['admin', 'laporan', 'detail', String(variables.id)],
-      });
-      queryClient.invalidateQueries({
-        queryKey: ['admin', 'laporan', 'status-history', String(variables.id)],
-      });
-    },
+    enabled: Boolean(reportId > 0 && user?.id && role && role !== 'warga'),
   });
 }
 
@@ -375,12 +413,14 @@ export function useAdminReportStatusHistory(reportId?: number | string) {
 
 export interface BackendChatItem {
   id: number;
+  eventId?: string;
+  isAdminMessage?: boolean;
   laporan_kerusakan_id: number;
   user_id: number;
   user: {
     id: number;
     name: string;
-    email: string;
+    email?: string;
   };
   pesan: string;
   waktu_kirim: string;
@@ -388,7 +428,7 @@ export interface BackendChatItem {
   admin?: {
     id: number;
     name: string;
-    email: string;
+    email?: string;
   } | null;
   balasan?: string | null;
   waktu_balas?: string;
@@ -398,12 +438,15 @@ export interface BackendChatItem {
     mime_type?: string;
   } | null;
   lampiran_balasan_url?: string | null;
+  lampiran_warga?: ChatMessageEvent['citizen_attachment'];
+  menunggu_balasan_admin?: boolean;
 }
 
 export interface BackendChatResponse {
   status: string;
   message: string;
   data: BackendChatItem[];
+  messages?: ChatMessageEvent[];
 }
 
 /**
@@ -419,9 +462,10 @@ export function useReportChat(reportId: number | string | undefined) {
         `/admin/laporan/${reportId}/chat`,
         { signal }
       );
-      return response.data || [];
+      return response.messages ? toChatItems(response.messages) : response.data || [];
     },
     enabled: Boolean(reportId) && Boolean(user?.id),
+    refetchInterval: 5000,
   });
 }
 
@@ -438,6 +482,7 @@ export interface BackendAdminInboxItem {
   isi_pesan_terakhir: string;
   waktu_pesan_terakhir: string;
   menunggu_balasan_admin: boolean;
+  jumlah_pesan_menunggu_balasan?: number;
   total_pesan: number;
 }
 
@@ -459,6 +504,7 @@ export function useAdminChatInbox() {
       return response.data || [];
     },
     enabled: Boolean(user?.id),
+    refetchInterval: 5000,
   });
 }
 
@@ -498,11 +544,11 @@ export function useReplyChat(reportId: number | string | undefined) {
       }>(`/admin/chat/${chatId}`, body);
       return response;
     },
-    onSuccess: () => {
-      if (reportId) {
-        queryClient.invalidateQueries({ queryKey: ['admin', 'chat', String(reportId)] });
-      }
-      queryClient.invalidateQueries({ queryKey: ['admin', 'chat', 'inbox'] });
+    onSuccess: async () => {
+      await Promise.all([
+        reportId && queryClient.invalidateQueries({ queryKey: ['admin', 'chat', String(reportId)] }),
+        queryClient.invalidateQueries({ queryKey: ['admin', 'chat', 'inbox'] }),
+      ]);
     },
   });
 }
@@ -519,14 +565,6 @@ export interface BackendMapReportsResponse {
 export function normalizeBackendMapReport(item: BackendMapReportItem): AdminMapReport {
   const normalizedStatus = (item.status?.toLowerCase() as ReportStatus) || 'menunggu';
 
-  let severity: Severity = 'belum_dinilai';
-  const rawSev = (item.severity || '').toLowerCase();
-  if (rawSev === 'ringan' || rawSev === 'sedang' || rawSev === 'berat') {
-    severity = rawSev;
-  } else {
-    severity = 'belum_dinilai';
-  }
-
   return {
     id: item.id,
     judul: item.judul,
@@ -535,7 +573,7 @@ export function normalizeBackendMapReport(item: BackendMapReportItem): AdminMapR
     status: normalizedStatus,
     tipeKerusakan: item.tipe_kerusakan || 'Kerusakan Jalan',
     jenisJalan: item.jenis_jalan || 'desa',
-    severity,
+    ...normalizeReportSeverity(item),
     createdAt: item.created_at,
     imageUrl: item.image_url,
     fotoBukti: item.foto_bukti,

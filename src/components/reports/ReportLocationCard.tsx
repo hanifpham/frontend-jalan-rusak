@@ -1,6 +1,6 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import L from "leaflet";
-import { MapPin, ExternalLink } from "lucide-react";
+import { Check, Copy, ExternalLink, MapPin } from "lucide-react";
 
 export interface ReportLocationCardProps {
   latitude?: number;
@@ -30,14 +30,16 @@ export function ReportLocationCard({
 }: ReportLocationCardProps): React.JSX.Element {
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
+  const [copied, setCopied] = useState(false);
 
   const displayVillage = villageName
-    ? villageName.toLowerCase().startsWith("kabupaten") || villageName.toLowerCase().startsWith("desa")
+    ? villageName.toLowerCase().startsWith("kabupaten") ||
+      villageName.toLowerCase().startsWith("desa")
       ? villageName
       : `Desa ${villageName.replace(/^Desa\s+/i, "")}`
-    : "—";
+    : "Belum tersedia";
   const managingEntity = (roadAuthority || "").toLowerCase().includes("kabupaten")
-    ? "Dinas PU"
+    ? "Dinas PUPR"
     : "Pemdes";
   const hasCoordinates =
     typeof latitude === "number" &&
@@ -48,14 +50,24 @@ export function ReportLocationCard({
     longitude !== 0;
 
   const coordString = hasCoordinates
-    ? `${latitude.toFixed(4)}, ${longitude.toFixed(4)}`
-    : "—";
+    ? `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`
+    : "Belum tersedia";
 
   const osmUrl = hasCoordinates
     ? `https://www.openstreetmap.org/?mlat=${latitude}&mlon=${longitude}#map=16/${latitude}/${longitude}`
     : undefined;
 
-  // Initialize and update Leaflet Map
+  const handleCopyCoords = async () => {
+    if (!hasCoordinates) return;
+    try {
+      await navigator.clipboard.writeText(`${latitude}, ${longitude}`);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Clipboard API unavailable in non-secure context
+    }
+  };
+
   useEffect(() => {
     if (!hasCoordinates || !mapContainerRef.current) return;
 
@@ -71,14 +83,12 @@ export function ReportLocationCard({
       attributionControl: false,
     });
 
-    // High quality OpenStreetMap tiles (consistent with /pemdes/peta)
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19,
       attribution:
         '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors',
     }).addTo(map);
 
-    // Standard OpenStreetMap attribution placed at top right to avoid overlap
     L.control
       .attribution({
         position: "topright",
@@ -86,7 +96,6 @@ export function ReportLocationCard({
       })
       .addTo(map);
 
-    // Status-based styling consistent with MapView
     const normalizedStatus = status?.toLowerCase();
     const statusColor =
       normalizedStatus === "selesai"
@@ -142,65 +151,70 @@ export function ReportLocationCard({
   }, [latitude, longitude, hasCoordinates, displayVillage, status]);
 
   return (
-    <div className="bg-white dark:bg-[#0D1A2D] rounded-card border border-blue-pale/40 dark:border-[rgba(193,232,255,0.12)] shadow-sm p-6 flex flex-col gap-4">
-      {/* Header: Map Icon + Title & Authority Badge */}
-      <div className="flex items-center justify-between border-b border-gray-100 dark:border-white/10 pb-4">
-        <div className="flex items-center gap-2">
-          <MapPin
-            className="w-5 h-5 text-navy-primary dark:text-blue-pale"
-            aria-hidden="true"
-          />
-          <h2 className="text-[17px] font-bold text-navy-deepest">
+    <section
+      aria-label="Detail lokasi laporan"
+      className="rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#0D1A2D] shadow-[0_1px_3px_rgba(2,16,36,0.04),0_4px_16px_rgba(2,16,36,0.03)] dark:shadow-black/20 p-4 sm:p-5 flex flex-col gap-3.5"
+    >
+      {/* Single-line Crisp Card Header */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-white/10">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="grid size-7 place-items-center rounded-lg bg-navy-primary/8 dark:bg-blue-pale/12 text-navy-primary dark:text-blue-pale shrink-0">
+            <MapPin className="w-4 h-4" aria-hidden="true" />
+          </span>
+          <h2 className="text-sm sm:text-[15px] font-bold text-navy-deepest truncate">
             Lokasi Laporan
           </h2>
         </div>
 
-        <span
-          className="inline-flex items-center gap-1 bg-canvas dark:bg-[#12233A] text-navy-primary dark:text-blue-pale border border-blue-pale/40 dark:border-white/10 px-3 py-1 rounded-full text-[11px] font-bold select-none"
-          title="Kewenangan Penanganan"
-        >
-          Kewenangan: {roadAuthority} ({displayVillage})
-        </span>
+        {osmUrl && (
+          <a
+            href={osmUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-navy-primary dark:text-blue-pale bg-canvas/85 dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/10 px-3 py-1 rounded-full border border-slate-200/80 dark:border-white/10 transition-colors"
+            title="Buka titik koordinat di OpenStreetMap"
+          >
+            <span>OpenStreetMap</span>
+            <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+          </a>
+        )}
       </div>
 
-      {/* Real Spatial Map Canvas with Leaflet + OpenStreetMap */}
-      <div className="relative z-0 isolate w-full h-55 rounded-2xl overflow-hidden border border-blue-pale/40 dark:border-white/10 flex items-center justify-center select-none bg-canvas dark:bg-[#12233A]">
+      {/* Spatial Map Canvas */}
+      <div className="relative z-0 isolate w-full h-52 sm:h-60 rounded-xl overflow-hidden border border-slate-200/70 dark:border-white/10 flex items-center justify-center select-none bg-canvas dark:bg-[#12233A]">
         {hasCoordinates ? (
           <>
-            {/* Real Leaflet Map Container */}
             <div
               ref={mapContainerRef}
-              className="w-full h-full min-h-55 z-0 outline-none"
-              style={{ minHeight: "220px" }}
+              className="w-full h-full z-0 outline-none"
+              style={{ minHeight: "208px" }}
             />
 
-            {/* Bottom Coordinates Tag */}
-            <div className="absolute bottom-3 left-3 bg-white/95 dark:bg-[#0D1A2D]/95 backdrop-blur-xs text-navy-deepest text-[11px] font-mono font-medium px-2.5 py-1 rounded-lg border border-blue-pale/50 dark:border-white/10 shadow-xs z-20 pointer-events-auto">
-              {coordString}
-            </div>
-
-            {/* External Map Link Button */}
-            {osmUrl && (
-              <a
-                href={osmUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="absolute bottom-3 right-3 bg-white/95 dark:bg-[#0D1A2D]/95 hover:bg-canvas dark:hover:bg-white/10 text-navy-primary dark:text-blue-pale hover:text-navy-deepest dark:hover:text-white text-[11px] font-semibold px-2.5 py-1 rounded-lg border border-blue-pale/50 dark:border-white/10 shadow-xs flex items-center gap-1 transition-colors z-20 pointer-events-auto"
-                title="Buka titik koordinat di OpenStreetMap"
+            <div className="absolute bottom-3 left-3 flex items-center gap-1 bg-white/95 dark:bg-[#0D1A2D]/95 backdrop-blur-xs text-navy-deepest text-[11px] font-mono font-semibold pl-2.5 pr-1.5 py-1 rounded-lg border border-slate-200/80 dark:border-white/10 shadow-xs z-20 pointer-events-auto">
+              <span>{coordString}</span>
+              <button
+                type="button"
+                onClick={handleCopyCoords}
+                className="grid size-5 place-items-center rounded hover:bg-canvas dark:hover:bg-white/10 text-muted hover:text-navy-primary cursor-pointer"
+                title={copied ? "Koordinat disalin" : "Salin koordinat GPS"}
+                aria-label="Salin koordinat GPS"
               >
-                <span>Peta OpenStreetMap</span>
-                <ExternalLink className="w-3 h-3" aria-hidden="true" />
-              </a>
-            )}
+                {copied ? (
+                  <Check className="w-3 h-3 text-status-selesai" aria-hidden="true" />
+                ) : (
+                  <Copy className="w-3 h-3" aria-hidden="true" />
+                )}
+              </button>
+            </div>
           </>
         ) : (
           <div className="flex flex-col items-center justify-center gap-1.5 p-6 text-center">
             <MapPin
-              className="w-8 h-8 text-muted/60 dark:text-[#8FA4BA]"
+              className="w-7 h-7 text-muted/60 dark:text-[#8FA4BA]"
               aria-hidden="true"
             />
-            <span className="text-[13px] font-semibold text-navy-deepest">
-              Koordinat lokasi tidak tersedia.
+            <span className="text-xs font-semibold text-navy-deepest">
+              Koordinat lokasi belum tersedia
             </span>
             <span className="text-[11px] text-muted dark:text-[#AFC0D4]">
               Data GPS belum tercatat pada laporan ini.
@@ -209,49 +223,36 @@ export function ReportLocationCard({
         )}
       </div>
 
-      {/* 4-Column Grid Metadata (Nama Jalan, Wilayah, Jenis Jalan, Koordinat) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-        {/* 1. Nama Jalan (Rule 11: Honest backend gap if not available) */}
-        <div className="bg-canvas/60 dark:bg-[#12233A] rounded-xl p-3 border border-blue-pale/30 dark:border-white/10 flex flex-col">
-          <span className="text-[11px] text-muted dark:text-[#8FA4BA] font-medium">
-            Nama Jalan
-          </span>
-          <span className="text-[13px] font-bold text-navy-deepest mt-0.5 truncate">
-            {roadName || "— (Belum tercatat di database)"}
-          </span>
+      {/* Compact 3-Column Spatial Footer */}
+      <dl className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-0 sm:divide-x sm:divide-slate-200/80 dark:sm:divide-white/10 rounded-xl bg-canvas/70 dark:bg-white/4 px-3.5 py-2.5">
+        <div className="min-w-0 sm:pr-3">
+          <dt className="text-[11px] font-medium text-muted dark:text-[#8FA4BA]">
+            Nama Jalan / Area
+          </dt>
+          <dd className="text-xs font-bold text-navy-deepest mt-0.5 truncate">
+            {roadName || "Belum tersedia"}
+          </dd>
         </div>
 
-        {/* 2. Wilayah Administrasi */}
-        <div className="bg-canvas/60 dark:bg-[#12233A] rounded-xl p-3 border border-blue-pale/30 dark:border-white/10 flex flex-col">
-          <span className="text-[11px] text-muted dark:text-[#8FA4BA] font-medium">
+        <div className="min-w-0 sm:px-3">
+          <dt className="text-[11px] font-medium text-muted dark:text-[#8FA4BA]">
             Wilayah Administrasi
-          </span>
-          <span className="text-[13px] font-bold text-navy-deepest mt-0.5 truncate">
+          </dt>
+          <dd className="text-xs font-bold text-navy-deepest mt-0.5 truncate">
             {displayVillage}
-          </span>
+          </dd>
         </div>
 
-        {/* 3. Jenis Jalan */}
-        <div className="bg-canvas/60 dark:bg-[#12233A] rounded-xl p-3 border border-blue-pale/30 dark:border-white/10 flex flex-col">
-          <span className="text-[11px] text-muted dark:text-[#8FA4BA] font-medium">
-            Jenis Jalan
-          </span>
-          <span className="text-[13px] font-bold text-navy-deepest mt-0.5 truncate">
-            {roadAuthority} (Kewenangan {managingEntity})
-          </span>
+        <div className="min-w-0 sm:pl-3">
+          <dt className="text-[11px] font-medium text-muted dark:text-[#8FA4BA]">
+            Kewenangan Ruas
+          </dt>
+          <dd className="text-xs font-bold text-navy-deepest mt-0.5 truncate">
+            {roadAuthority} ({managingEntity})
+          </dd>
         </div>
-
-        {/* 4. Koordinat GPS */}
-        <div className="bg-canvas/60 dark:bg-[#12233A] rounded-xl p-3 border border-blue-pale/30 dark:border-white/10 flex flex-col">
-          <span className="text-[11px] text-muted dark:text-[#8FA4BA] font-medium">
-            Koordinat GPS
-          </span>
-          <span className="text-[13px] font-bold font-mono text-navy-deepest mt-0.5 truncate">
-            {coordString}
-          </span>
-        </div>
-      </div>
-    </div>
+      </dl>
+    </section>
   );
 }
 

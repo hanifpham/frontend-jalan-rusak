@@ -6,7 +6,7 @@ import { PriorityBadge } from "@/components/ui/Badge";
 import { useAuth } from "@/features/auth/useAuth";
 
 export function compareReportsByPriority(a: Report, b: Report): number {
-  const getSevRank = (sev?: string) => {
+  const getSevRank = (sev: Severity | null) => {
     const s = (sev || "belum_dinilai").toLowerCase();
     if (s === "berat") return 1;
     if (s === "belum_dinilai") return 2;
@@ -33,7 +33,7 @@ export function compareReportsByPriority(a: Report, b: Report): number {
 }
 
 const prioritySeverityStyles: Record<
-  Severity,
+  Severity | "belum_dinilai",
   { iconBg: string; iconText: string; badge: string; label: string }
 > = {
   berat: {
@@ -109,16 +109,16 @@ export function PriorityReportsCard({
   const hasUrgent = urgentReports.length > 0;
 
   return (
-    <div className="bg-white dark:bg-[#0D1A2D] rounded-card p-6 shadow-[0_4px_20px_rgba(0,18,52,0.04)] dark:shadow-black/20 border border-slate-100 dark:border-white/10 flex flex-col justify-between">
+    <div className="bg-white dark:bg-[#0D1A2D] rounded-card p-4 sm:p-6 shadow-[0_4px_20px_rgba(0,18,52,0.04)] dark:shadow-black/20 border border-slate-100 dark:border-white/10 flex flex-col justify-between">
       {/* Header */}
-      <div className="flex items-center justify-between mb-3">
+      <div className="mb-3 flex items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
             <h2 className="text-base font-bold text-navy-deepest">
               Perlu Tindakan
             </h2>
             <span
-              className="w-2 h-2 rounded-full bg-severity-berat animate-pulse"
+              className="w-2 h-2 shrink-0 rounded-full bg-severity-berat animate-pulse"
               aria-hidden="true"
             />
           </div>
@@ -130,7 +130,7 @@ export function PriorityReportsCard({
         <button
           type="button"
           onClick={onViewAll}
-          className="text-xs font-bold text-navy-primary dark:text-[#5483B3] hover:underline flex items-center gap-0.5 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-medium rounded"
+          className="text-xs font-bold text-navy-primary dark:text-[#5483B3] hover:underline flex shrink-0 items-center gap-0.5 whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-medium rounded"
         >
           <span>Lihat Semua</span>
           <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -147,9 +147,9 @@ export function PriorityReportsCard({
             >
               <div className="flex items-start gap-3 min-w-0">
                 <div className="w-9 h-9 rounded-full bg-slate-200 dark:bg-white/10 shrink-0 mt-0.5" />
-                <div className="space-y-1.5 flex-1 min-w-32">
-                  <div className="h-3.5 bg-slate-200 dark:bg-white/10 rounded w-40" />
-                  <div className="h-2.5 bg-slate-100 dark:bg-white/5 rounded w-24" />
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <div className="h-3.5 w-full max-w-40 rounded bg-slate-200 dark:bg-white/10" />
+                  <div className="h-2.5 w-2/3 max-w-24 rounded bg-slate-100 dark:bg-white/5" />
                 </div>
               </div>
               <div className="h-6 w-20 bg-slate-200 dark:bg-white/10 rounded-full shrink-0" />
@@ -157,8 +157,7 @@ export function PriorityReportsCard({
           ))
         ) : hasUrgent ? (
           urgentReports.map((item) => {
-            const normalizedSeverity = (item.severity?.toLowerCase() ||
-              "belum_dinilai") as Severity;
+            const normalizedSeverity = item.severity ?? "belum_dinilai";
             const sevConfig =
               prioritySeverityStyles[normalizedSeverity] ||
               prioritySeverityStyles.belum_dinilai;
@@ -201,17 +200,14 @@ export function PriorityReportsCard({
                     <h3 className="text-xs sm:text-sm font-bold text-navy-deepest truncate group-hover:text-navy-primary dark:group-hover:text-[#5483B3] transition-colors">
                       {item.title}
                     </h3>
-                    <div className="flex items-center gap-2 mt-1 flex-wrap text-[11px]">
+                    <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px]">
                       <span
-                        className={`px-2 py-0.5 rounded-full font-semibold border ${sevConfig.badge}`}
+                        className={`px-2 py-0.5 rounded-full font-semibold whitespace-nowrap border ${sevConfig.badge}`}
                       >
                         {sevConfig.label}
                       </span>
-                      <span className="text-slate-300 dark:text-white/20">
-                        •
-                      </span>
                       <span
-                        className={`px-2 py-0.5 rounded-full font-semibold ${
+                        className={`px-2 py-0.5 rounded-full font-semibold whitespace-nowrap ${
                           item.status === "menunggu"
                             ? "bg-amber-50 dark:bg-amber-950/40 text-status-menunggu"
                             : "bg-blue-50 dark:bg-blue-950/40 text-status-proses"
@@ -219,10 +215,7 @@ export function PriorityReportsCard({
                       >
                         {item.status === "menunggu" ? "Menunggu" : "Proses"}
                       </span>
-                      <span className="text-slate-300 dark:text-white/20">
-                        •
-                      </span>
-                      <span className="text-slate-400 dark:text-[#8FA4BA]">
+                      <span className="whitespace-nowrap text-slate-500 dark:text-[#8FA4BA]">
                         {dateStr}
                       </span>
                     </div>
@@ -230,7 +223,11 @@ export function PriorityReportsCard({
                 </div>
 
                 <div className="shrink-0 text-right">
-                  <PriorityBadge severity={item.severity} status={item.status} />
+                  <PriorityBadge
+                    severity={item.severity}
+                    status={item.status}
+                    verificationStatus={item.severityVerificationStatus}
+                  />
                 </div>
               </div>
             );

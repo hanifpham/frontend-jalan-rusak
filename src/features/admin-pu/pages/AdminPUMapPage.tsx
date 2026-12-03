@@ -1,3 +1,4 @@
+import { matchesSeverityFilter } from '@/features/admin-pemdes/api/reportSeverity';
 import React, { useState, useMemo } from 'react';
 import { useSettings } from '@/hooks/useSettings';
 import { useAdminMapReports } from '@/features/admin-pemdes/api/useAdminPemdesData';
@@ -71,7 +72,7 @@ export function AdminPUMapPage(): React.JSX.Element {
     // 3. Severity filter
     if (severity !== 'all') {
       list = list.filter(
-        (r) => (r.severity || '').toLowerCase() === severity.toLowerCase()
+        (r) => matchesSeverityFilter(r, severity)
       );
     }
 

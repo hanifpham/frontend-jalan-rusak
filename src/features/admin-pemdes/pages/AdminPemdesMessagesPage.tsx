@@ -3,7 +3,6 @@ import { useAuth } from "@/features/auth/useAuth";
 import {
   useAdminChatInbox,
   useReportChat,
-  useReplyChat,
   useAdminReportDetail,
 } from "../api/useAdminPemdesData";
 import {
@@ -11,12 +10,13 @@ import {
   ConversationList,
   ChatHeader,
   ReportContextBar,
-  ChatThread,
-  MessageComposer,
+  ChatReplyPanel,
 } from "@/components/messages";
 import { MessageSquare } from "lucide-react";
+import { useDesktopMessages } from "@/components/messages/useDesktopMessages";
 
 export function AdminPemdesMessagesPage(): React.JSX.Element {
+  const isDesktop = useDesktopMessages();
   const { user } = useAuth();
 
   // Dynamic village name derived from authenticated session
@@ -42,7 +42,7 @@ export function AdminPemdesMessagesPage(): React.JSX.Element {
 
   // Auto-select the first conversation when inbox loads, if nothing selected
   useEffect(() => {
-    if (inbox.length > 0 && selectedReportId === null) {
+    if (isDesktop && inbox.length > 0 && selectedReportId === null) {
       const firstId = inbox[0]?.laporan_id;
       if (firstId) setSelectedReportId(firstId);
     } else if (inbox.length > 0 && selectedReportId !== null) {
@@ -53,7 +53,7 @@ export function AdminPemdesMessagesPage(): React.JSX.Element {
         if (firstId) setSelectedReportId(firstId);
       }
     }
-  }, [inbox, selectedReportId]);
+  }, [isDesktop, inbox, selectedReportId]);
 
   // Active inbox item metadata
   const activeInboxItem = inbox.find(
@@ -73,57 +73,10 @@ export function AdminPemdesMessagesPage(): React.JSX.Element {
     selectedReportId ?? undefined,
   );
 
-  // 4. Reply Mutation via verified PUT /api/admin/chat/:chat_id
-  const replyMutation = useReplyChat(selectedReportId ?? undefined);
-  const [sendError, setSendError] = useState<string | null>(null);
-
-  // Handle Send Reply with optional attachment
-  const handleSendReply = async (
-    messageText: string,
-    attachmentFile?: File | null,
-  ) => {
-    if (!selectedReportId || messages.length === 0) return;
-    setSendError(null);
-
-    // Identify target chat_id to reply:
-    // Prefer the latest unanswered citizen message; fallback to the latest message in thread
-    const unanswered = messages.filter(
-      (m) => !m.balasan && !m.lampiran_balasan?.url && !m.lampiran_balasan_url,
-    );
-    const targetChat =
-      unanswered.length > 0
-        ? unanswered[unanswered.length - 1]
-        : messages[messages.length - 1];
-
-    if (!targetChat) return;
-
-    try {
-      await replyMutation.mutateAsync({
-        chatId: targetChat.id,
-        balasan: messageText,
-        lampiran: attachmentFile,
-      });
-      setSendError(null);
-    } catch (err) {
-      const msg =
-        err instanceof Error ? err.message : "Gagal mengirim balasan chat.";
-      setSendError(msg);
-      throw err;
-    }
-  };
-
   // Handle Refresh Conversation (Chat Thread + Inbox)
   const handleRefreshConversation = async () => {
     await Promise.all([refetchChat(), refetchInbox()]);
   };
-
-  // Determine if composer should be disabled
-  const isComposerDisabled =
-    !selectedReportId || (messages.length === 0 && !isChatLoading);
-  const composerDisabledReason =
-    messages.length === 0 && !isChatLoading
-      ? "Belum ada pesan dari warga untuk dibalas"
-      : undefined;
 
   return (
     <div className="flex flex-col gap-4 max-w-full min-h-0 -mb-12">
@@ -154,7 +107,7 @@ export function AdminPemdesMessagesPage(): React.JSX.Element {
             selectedReportId === null ? "hidden lg:block" : "block"
           }`}
         >
-          <div className="w-full h-full rounded-[24px] bg-white dark:bg-[#0D1A2D] border border-slate-200/80 dark:border-[rgba(193,232,255,0.12)] shadow-sm p-5 flex flex-col min-h-0 overflow-hidden">
+          <div className="w-full h-full rounded-[24px] bg-white dark:bg-[#0D1A2D] border border-slate-200/80 dark:border-[rgba(193,232,255,0.12)] shadow-sm p-3 sm:p-5 flex flex-col min-h-0 overflow-hidden">
             {selectedReportId && activeInboxItem ? (
               <>
                 {/* 2.1 Chat Header */}
@@ -180,7 +133,8 @@ export function AdminPemdesMessagesPage(): React.JSX.Element {
                 />
 
                 {/* 2.3 Chat Thread Body */}
-                <ChatThread
+                <ChatReplyPanel
+                  key={selectedReportId}
                   messages={messages}
                   isLoading={isChatLoading}
                   error={chatError instanceof Error ? chatError.message : null}
@@ -189,15 +143,6 @@ export function AdminPemdesMessagesPage(): React.JSX.Element {
                   reportId={selectedReportId}
                 />
 
-                {/* 2.4 Composer (Sticky Bottom) */}
-                <MessageComposer
-                  citizenName={activeInboxItem.nama_warga}
-                  onSend={handleSendReply}
-                  isSending={replyMutation.isPending}
-                  error={sendError}
-                  disabled={isComposerDisabled}
-                  disabledReason={composerDisabledReason}
-                />
               </>
             ) : (
               /* Empty Selection State */

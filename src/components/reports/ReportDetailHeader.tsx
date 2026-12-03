@@ -1,272 +1,193 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, MapPin, AlertTriangle } from "lucide-react";
-import { type ReportStatus, type Severity } from "@/types/domain";
-import { cn } from "@/lib/utils";
+import { ArrowLeft, Calendar, MapPin } from "lucide-react";
+import {
+  type ReportStatus,
+  type Severity,
+  type SeverityVerificationStatus,
+} from "@/types/domain";
+import {
+  PriorityBadge,
+  SeverityBadge,
+  StatusBadge,
+  getOperationalPriority,
+} from "@/components/ui/Badge";
 import { AuthorityBadge } from "@/components/ui/AuthorityBadge";
 
 export interface ReportDetailHeaderProps {
   reportId: number | string;
+  reportTitle?: string;
+  createdAt?: string;
   villageName?: string;
   status: ReportStatus;
-  severity?: Severity;
+  severity: Severity | null;
+  severityVerificationStatus: SeverityVerificationStatus | null;
   priorityScore?: number;
   backPath?: string;
   subtitle?: string;
   roadAuthority?: string;
 }
 
-/**
- * Authority badge pill matching Stitch design tokens
- */
-function AuthorityPill({ authority }: { authority?: string }): React.JSX.Element {
-  return <AuthorityBadge authority={authority} size="lg" />;
-}
-
-/**
- * Status badge pill matching exact Stitch design tokens.
- */
-function StatusPill({ status }: { status: ReportStatus }): React.JSX.Element {
-  switch (status.toLowerCase()) {
-    case "selesai":
-      return (
-        <span
-          className="inline-flex items-center gap-1.5 bg-emerald-500/15 text-status-selesai border border-emerald-500/30 px-3.5 py-1.5 rounded-full text-[12px] font-bold select-none"
-          title="Status: Selesai"
-        >
-          <span
-            className="w-2 h-2 rounded-full bg-status-selesai"
-            aria-hidden="true"
-          />
-          <span>Selesai</span>
-        </span>
-      );
-    case "proses":
-      return (
-        <span
-          className="inline-flex items-center gap-1.5 bg-blue-medium/15 text-status-proses border border-blue-medium/30 px-3.5 py-1.5 rounded-full text-[12px] font-bold select-none"
-          title="Status: Proses"
-        >
-          <span
-            className="w-2 h-2 rounded-full bg-status-proses"
-            aria-hidden="true"
-          />
-          <span>Proses</span>
-        </span>
-      );
-    case "ditolak":
-      return (
-        <span
-          className="inline-flex items-center gap-1.5 bg-red-500/15 text-severity-berat border border-red-500/30 px-3.5 py-1.5 rounded-full text-[12px] font-bold select-none"
-          title="Status: Ditolak"
-        >
-          <span
-            className="w-2 h-2 rounded-full bg-severity-berat"
-            aria-hidden="true"
-          />
-          <span>Ditolak</span>
-        </span>
-      );
-    case "menunggu":
-    default:
-      return (
-        <span
-          className="inline-flex items-center gap-1.5 bg-status-menunggu/15 text-[#B45309] border border-status-menunggu/30 px-3.5 py-1.5 rounded-full text-[12px] font-bold select-none"
-          title="Status: Menunggu"
-        >
-          <span
-            className="w-2 h-2 rounded-full bg-status-menunggu"
-            aria-hidden="true"
-          />
-          <span>Menunggu</span>
-        </span>
-      );
-  }
-}
-
-/**
- * Severity badge pill.
- * NOTE (Rule 9): Backend does not yet have a verified severity model.
- * If severity is undefined, renders honest backend-gap dash (—).
- */
-function SeverityPill({
-  severity,
-}: {
-  severity?: Severity;
-}): React.JSX.Element {
-  if (!severity || severity === "belum_dinilai") {
-    return (
-      <span
-        className="inline-flex items-center gap-1.5 bg-slate-100 dark:bg-[#12233A] text-slate-600 dark:text-slate-300 border border-slate-300/80 dark:border-white/10 px-3.5 py-1.5 rounded-full text-[12px] font-bold select-none"
-        title="Tingkat keparahan belum dinilai"
-      >
-        <span className="w-2 h-2 rounded-full bg-slate-400" aria-hidden="true" />
-        <span>Keparahan: Belum Dinilai</span>
-      </span>
-    );
-  }
-
-  const colorMap: Record<
-    Severity,
-    { bg: string; text: string; border: string; dot: string; label: string }
-  > = {
-    berat: {
-      bg: "bg-severity-berat/10",
-      text: "text-severity-berat",
-      border: "border-severity-berat/25",
-      dot: "bg-severity-berat",
-      label: "Berat",
-    },
-    sedang: {
-      bg: "bg-severity-sedang/15",
-      text: "text-[#B45309] dark:text-amber-400",
-      border: "border-severity-sedang/30",
-      dot: "bg-severity-sedang",
-      label: "Sedang",
-    },
-    ringan: {
-      bg: "bg-severity-ringan/15",
-      text: "text-status-selesai dark:text-emerald-400",
-      border: "border-severity-ringan/30",
-      dot: "bg-severity-ringan",
-      label: "Ringan",
-    },
-    belum_dinilai: {
-      bg: "bg-slate-100 dark:bg-[#12233A]",
-      text: "text-slate-600 dark:text-slate-300",
-      border: "border-slate-300/80 dark:border-white/10",
-      dot: "bg-slate-400",
-      label: "Belum Dinilai",
-    },
-  };
-
-  const config = colorMap[severity] || colorMap.belum_dinilai;
-
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1.5 border px-3.5 py-1.5 rounded-full text-[12px] font-bold select-none",
-        config.bg,
-        config.text,
-        config.border,
-      )}
-      title={`Tingkat Keparahan: ${config.label}`}
-    >
-      <span
-        className={cn("w-2 h-2 rounded-full", config.dot)}
-        aria-hidden="true"
-      />
-      <span>{config.label}</span>
-    </span>
-  );
-}
-
-/**
- * Priority badge pill.
- * NOTE (Rule 10): Backend does not yet have a priority calculation formula.
- * If priorityScore is undefined, renders honest backend-gap state.
- */
-function PriorityPill({ score }: { score?: number }): React.JSX.Element {
-  if (score === undefined || score === null) {
-    return (
-      <span
-        className="inline-flex items-center gap-1.5 bg-canvas dark:bg-[#12233A] text-muted dark:text-[#8FA4BA] border border-blue-pale/40 dark:border-white/10 px-3.5 py-1.5 rounded-full text-[12px] font-medium select-none"
-        title="Skor prioritas belum tersedia di backend (BACKEND GAP)"
-      >
-        <AlertTriangle
-          className="w-3.5 h-3.5 text-muted/70 dark:text-[#8FA4BA]"
-          aria-hidden="true"
-        />
-        <span>Prioritas: —</span>
-      </span>
-    );
-  }
-
-  return (
-    <span
-      className="inline-flex items-center gap-1.5 bg-navy-primary dark:bg-[#5483B3] text-white px-3.5 py-1.5 rounded-full text-[12px] font-bold shadow-xs select-none"
-      title={`Skor Prioritas: ${score.toFixed(1)}`}
-    >
-      <AlertTriangle
-        className="w-3.5 h-3.5 text-amber-300"
-        aria-hidden="true"
-      />
-      <span>Prioritas {score.toFixed(1)}</span>
-    </span>
-  );
+function formatShortDateTime(dateStr?: string): string | null {
+  if (!dateStr) return null;
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return null;
+  const dateFormatted = d.toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+  const hours = String(d.getHours()).padStart(2, "0");
+  const minutes = String(d.getMinutes()).padStart(2, "0");
+  return `${dateFormatted} • ${hours}:${minutes} WIB`;
 }
 
 export function ReportDetailHeader({
   reportId,
+  reportTitle,
+  createdAt,
   villageName,
   status,
   severity,
+  severityVerificationStatus,
   priorityScore,
   backPath = "/pemdes/laporan",
   subtitle,
   roadAuthority,
 }: ReportDetailHeaderProps): React.JSX.Element {
   const displayVillage = villageName
-    ? villageName.toLowerCase().startsWith("kabupaten") || villageName.toLowerCase().startsWith("desa")
+    ? villageName.toLowerCase().startsWith("kabupaten") ||
+      villageName.toLowerCase().startsWith("desa") ||
+      villageName.toLowerCase().startsWith("seluruh")
       ? villageName
       : `Desa ${villageName.replace(/^Desa\s+/i, "")}`
-    : "Jalan Desa";
+    : "Belum tersedia";
+
+  const derivedPriority = getOperationalPriority(
+    severity,
+    status,
+    severityVerificationStatus,
+  );
+  const hasServerPriorityScore =
+    typeof priorityScore === "number" && Number.isFinite(priorityScore);
+  const formattedCreatedAt = formatShortDateTime(createdAt);
 
   return (
-    <div className="flex flex-col gap-4">
-      {/* First Row: Navigation + ID + Wilayah + Authority (Left) & Status + Severity + Priority (Right) */}
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        {/* Left: Back button, ID badge, Wilayah chip, and Authority badge */}
-        <div className="flex items-center gap-3 flex-wrap">
+    <header className="rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#0D1A2D] px-4 py-4 sm:px-5 sm:py-4 shadow-[0_1px_3px_rgba(2,16,36,0.04),0_4px_16px_rgba(2,16,36,0.03)] dark:shadow-black/20">
+      {/* Row 1: Navigation + Context Metadata */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-slate-100 dark:border-white/10">
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
           <Link
             to={backPath}
-            className="inline-flex items-center gap-2 bg-white dark:bg-[#0D1A2D] hover:bg-canvas dark:hover:bg-white/5 border border-blue-pale/40 dark:border-[rgba(193,232,255,0.12)] hover:border-blue-pale/70 px-4 py-2 rounded-full text-[13px] font-semibold text-navy-deepest shadow-xs transition-colors select-none group"
+            className="inline-flex items-center gap-1.5 rounded-full border border-slate-200/85 dark:border-white/10 bg-canvas/80 dark:bg-white/5 hover:bg-slate-100 dark:hover:bg-white/10 px-3 py-1 text-xs font-semibold text-navy-deepest transition-colors select-none group"
             title="Kembali ke Daftar Laporan"
           >
             <ArrowLeft
-              className="w-4 h-4 text-navy-primary dark:text-blue-pale group-hover:-translate-x-0.5 transition-transform"
+              className="w-3.5 h-3.5 text-navy-primary dark:text-blue-pale group-hover:-translate-x-0.5 transition-transform"
               aria-hidden="true"
             />
-            <span>Kembali ke Laporan</span>
+            <span>Kembali</span>
           </Link>
 
-          <span className="inline-flex items-center px-3 py-1.5 rounded-full text-[12px] font-bold bg-blue-pale/25 dark:bg-[#5483B3]/20 text-navy-primary dark:text-blue-pale border border-blue-pale/40 dark:border-[#5483B3]/40 select-none">
+          <span className="inline-flex items-center rounded-full bg-navy-primary/8 dark:bg-blue-pale/12 px-2.5 py-0.5 font-mono text-xs font-bold text-navy-primary dark:text-blue-pale select-none">
             #{reportId}
           </span>
 
-          <div
-            className="inline-flex items-center gap-1.5 bg-blue-pale/50 dark:bg-[#5483B3]/25 text-navy-deepest font-semibold text-[12px] px-3.5 py-1.5 rounded-full border border-blue-supporting/30 dark:border-[#5483B3]/40 shadow-xs select-none"
+          <span
+            className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 dark:text-[#AFC0D4] min-w-0"
             title="Wilayah Administrasi Laporan"
           >
             <MapPin
-              className="w-3.5 h-3.5 text-navy-primary dark:text-blue-pale shrink-0"
+              className="w-3.5 h-3.5 text-blue-medium shrink-0"
               aria-hidden="true"
             />
-            <span>{displayVillage}</span>
+            <span className="truncate">{displayVillage}</span>
+          </span>
+
+          {roadAuthority && (
+            <AuthorityBadge authority={roadAuthority} size="sm" />
+          )}
+        </div>
+
+        {formattedCreatedAt && (
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-muted dark:text-[#8FA4BA] tabular-nums">
+            <Calendar className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span>Dilaporkan {formattedCreatedAt}</span>
+          </span>
+        )}
+      </div>
+
+      {/* Row 2: Title (Left) & 3 Clean Non-Redundant Indicators (Right) */}
+      <div className="mt-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5">
+        <div className="min-w-0">
+          <h1 className="text-lg sm:text-[22px] font-extrabold text-navy-deepest tracking-tight leading-snug">
+            {reportTitle || "Detail Laporan Kerusakan Jalan"}
+          </h1>
+          {subtitle && (
+            <p className="mt-0.5 text-xs text-muted dark:text-[#8FA4BA]">
+              {subtitle}
+            </p>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 lg:flex lg:items-center gap-2.5 lg:gap-4 rounded-xl bg-canvas/75 dark:bg-[#07111F]/80 border border-slate-200/70 dark:border-white/10 px-3.5 py-2.5 shrink-0">
+          <div className="flex sm:flex-col items-center sm:items-start justify-between gap-1">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-muted dark:text-[#8FA4BA]">
+              Status
+            </span>
+            <StatusBadge
+              status={status}
+              className="py-0.5 px-2.5 text-[11px]"
+            />
           </div>
 
-          {roadAuthority && <AuthorityPill authority={roadAuthority} />}
-        </div>
+          <span
+            className="hidden lg:inline-block h-7 w-px bg-slate-200/90 dark:bg-white/10"
+            aria-hidden="true"
+          />
 
-        {/* Right: Status, Severity, and Priority Indicators */}
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <StatusPill status={status} />
-          <SeverityPill severity={severity} />
-          <PriorityPill score={priorityScore} />
+          <div className="flex sm:flex-col items-center sm:items-start justify-between gap-1">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-muted dark:text-[#8FA4BA]">
+              Keparahan Resmi
+            </span>
+            <SeverityBadge
+              severity={severity}
+              verificationStatus={severityVerificationStatus}
+              title="Keparahan resmi berdasarkan verifikasi admin"
+              className="py-0.5 px-2.5 text-[11px]"
+            />
+          </div>
+
+          <span
+            className="hidden lg:inline-block h-7 w-px bg-slate-200/90 dark:bg-white/10"
+            aria-hidden="true"
+          />
+
+          <div className="flex sm:flex-col items-center sm:items-start justify-between gap-1">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-muted dark:text-[#8FA4BA]">
+              Prioritas
+            </span>
+            {hasServerPriorityScore ? (
+              <span
+                className="inline-flex items-center gap-1.5 rounded-full bg-navy-primary dark:bg-[#5483B3] text-white px-2.5 py-0.5 text-[11px] font-semibold select-none tabular-nums"
+                title={`Skor Prioritas Resmi: ${priorityScore.toFixed(1)}`}
+              >
+                {priorityScore.toFixed(1)}
+              </span>
+            ) : (
+              <PriorityBadge
+                severity={severity}
+                status={status}
+                verificationStatus={severityVerificationStatus}
+                variant="detail"
+                title={derivedPriority.tooltip}
+                className="py-0.5 px-2.5 text-[11px]"
+              />
+            )}
+          </div>
         </div>
       </div>
-
-      {/* Second Row: Page Title & Subtitle */}
-      <div className="flex flex-col gap-1">
-        <h1 className="text-[28px] font-bold text-navy-deepest tracking-tight">
-          Detail Laporan Kerusakan Jalan
-        </h1>
-        <p className="text-[14px] text-muted dark:text-[#AFC0D4]">
-          {subtitle ||
-            "Data pengamatan citra AI, koordinat spasial, verifikasi pelapor, dan kontrol penanganan Pemdes."}
-        </p>
-      </div>
-    </div>
+    </header>
   );
 }
 

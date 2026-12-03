@@ -125,11 +125,7 @@ export function MessageComposer({
     !isSending &&
     (inputText.trim().length > 0 || selectedAttachment !== null);
 
-  const placeholderText = disabled
-    ? disabledReason || "Tidak dapat membalas saat ini"
-    : citizenName
-      ? `Ketik pesan balasan untuk ${citizenName}...`
-      : "Ketik pesan balasan...";
+  const inputLabel = citizenName ? `Balasan untuk ${citizenName}` : "Pesan balasan";
 
   return (
     <div className="border-t border-slate-100 dark:border-white/10 pt-3 flex flex-col gap-2 shrink-0">
@@ -144,7 +140,7 @@ export function MessageComposer({
               key={reply}
               type="button"
               onClick={() => handleQuickReplyClick(reply)}
-              className="rounded-full bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-xs px-3 py-1 text-slate-700 dark:text-[#AFC0D4] transition-colors shrink-0 cursor-pointer active:scale-95"
+              className="rounded-full bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 text-xs px-3 py-1 text-slate-700 dark:text-[#AFC0D4] transition-colors shrink-0 whitespace-nowrap cursor-pointer active:scale-95"
             >
               {reply}
             </button>
@@ -154,15 +150,16 @@ export function MessageComposer({
 
       {/* 2. Validation or API Error Alerts */}
       {(validationError || error) && (
-        <div className="p-2 px-3 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/40 rounded-xl text-xs text-severity-berat flex items-center justify-between gap-2">
+        <div role="alert" className="p-2 px-3 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/40 rounded-xl text-xs text-severity-berat flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span className="truncate">{validationError || error}</span>
+            <span className="min-w-0 [overflow-wrap:anywhere]">{validationError || error}</span>
           </div>
           {validationError && (
             <button
               type="button"
               onClick={() => setValidationError(null)}
+              aria-label="Tutup pesan kesalahan"
               className="p-1 text-red-400 hover:text-red-600 rounded-full"
             >
               <X className="w-3.5 h-3.5" />
@@ -217,7 +214,7 @@ export function MessageComposer({
           tabIndex={-1}
         />
 
-        <div className="rounded-full bg-slate-100/90 dark:bg-[#12233A] border border-slate-200 dark:border-[rgba(193,232,255,0.12)] px-4 py-1.5 flex items-center gap-3 shadow-inner mt-1">
+        <div className="mt-1 flex min-w-0 items-center gap-1.5 rounded-full border border-slate-200 bg-slate-100/90 p-1 focus-within:border-blue-medium sm:gap-2 dark:border-white/15 dark:bg-[#12233A] dark:focus-within:border-blue-supporting">
           {/* Functional Attachment Button */}
           <button
             type="button"
@@ -226,7 +223,7 @@ export function MessageComposer({
             title={
               selectedAttachment ? "Ganti lampiran gambar" : "Lampirkan gambar"
             }
-            className={`p-1.5 rounded-full transition-colors flex items-center justify-center shrink-0 cursor-pointer ${
+            className={`grid size-10 shrink-0 cursor-pointer place-items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-blue-medium ${
               selectedAttachment
                 ? "text-navy-primary dark:text-blue-pale bg-blue-pale/50 dark:bg-[#5483B3]/20"
                 : "text-slate-500 dark:text-[#AFC0D4] hover:text-navy-primary dark:hover:text-navy-deepest hover:bg-slate-200/60 dark:hover:bg-white/10"
@@ -246,24 +243,29 @@ export function MessageComposer({
             onChange={(e) => setInputText(e.target.value)}
             onKeyDown={handleKeyDown}
             disabled={disabled || isSending}
-            placeholder={placeholderText}
-            className="bg-transparent border-none focus:outline-none text-sm text-slate-800 dark:text-navy-deepest placeholder-slate-400 dark:placeholder-[#8FA4BA] w-full py-1 disabled:opacity-60"
+            aria-label={inputLabel}
+            placeholder={disabled ? "Balasan tidak tersedia" : "Tulis balasan…"}
+            className="min-w-0 flex-1 border-none bg-transparent py-2 text-sm text-slate-800 placeholder:text-slate-500 focus:outline-none dark:text-navy-deepest dark:placeholder:text-[#8FA4BA]"
           />
 
           <button
             type="submit"
             disabled={!canSubmit}
-            className="w-9 h-9 rounded-full bg-navy-primary text-white flex items-center justify-center hover:bg-navy-deepest transition-all active:scale-95 shadow-sm shrink-0 disabled:opacity-40 disabled:pointer-events-none cursor-pointer"
+            className="inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-navy-primary px-3 text-xs font-semibold text-white shadow-sm transition-colors enabled:hover:bg-[#09366D] focus-visible:outline-2 focus-visible:outline-blue-medium disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-600 disabled:shadow-none dark:bg-blue-pale dark:text-[#021024] dark:enabled:hover:bg-[#D8F0FF] dark:disabled:bg-white/10 dark:disabled:text-slate-300"
             title="Kirim Pesan Balasan"
-            aria-label="Kirim Pesan Balasan"
+            aria-label={isSending ? "Mengirim pesan balasan" : "Kirim Pesan Balasan"}
           >
             {isSending ? (
               <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
             ) : (
-              <Send className="w-4 h-4" aria-hidden="true" />
+              <Send className="size-4" aria-hidden="true" />
             )}
+            <span>Kirim</span>
           </button>
         </div>
+        {disabled && disabledReason && (
+          <p className="mt-1.5 px-2 text-xs leading-4 text-slate-500 dark:text-[#AFC0D4]">{disabledReason}</p>
+        )}
       </form>
     </div>
   );

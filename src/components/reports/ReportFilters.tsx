@@ -15,6 +15,8 @@ import {
 import { ReportExportModal } from "./ReportExportModal";
 import { getDateRangeFromFilter } from "@/lib/date";
 import { cn } from "@/lib/utils";
+import { severityLabels } from "@/features/admin-pemdes/api/reportSeverity";
+import { type SeverityFilter } from "@/types/domain";
 
 export type StatusFilterValue =
   | "all"
@@ -28,12 +30,7 @@ export type AuthorityFilterValue =
   | "kabupaten"
   | "provinsi"
   | "nasional";
-export type SeverityFilterValue =
-  | "all"
-  | "ringan"
-  | "sedang"
-  | "berat"
-  | "belum_dinilai";
+export type SeverityFilterValue = SeverityFilter;
 export type DateFilterValue =
   | "all"
   | "today"
@@ -142,13 +139,7 @@ export function ReportFilters({
     nasional: "Nasional",
   };
 
-  const severityLabels: Record<SeverityFilterValue, string> = {
-    all: "Semua",
-    ringan: "Ringan",
-    sedang: "Sedang",
-    berat: "Berat",
-    belum_dinilai: "Belum Dinilai",
-  };
+  const severityFilterLabels = { all: "Semua", ...severityLabels };
 
   const dateLabels: Record<DateFilterValue, string> = {
     all: "Semua",
@@ -215,10 +206,10 @@ export function ReportFilters({
   return (
     <div
       ref={containerRef}
-      className="flex flex-col gap-3.5 w-full select-none"
+      className="relative z-20 flex w-full select-none flex-col gap-3.5"
     >
       {/* Row 1: Search & Filter Pills */}
-      <div className="flex items-center gap-3 flex-wrap">
+      <div className={cn("relative flex flex-wrap items-center gap-3", openDropdown && openDropdown !== "sort" && "z-10")}>
         {/* Search Input */}
         <div className="flex-1 min-w-64 sm:min-w-72 relative flex items-center bg-white dark:bg-[#0D1A2D] border border-blue-pale/50 dark:border-white/10 rounded-full px-4 py-2 shadow-xs transition-all focus-within:border-navy-primary focus-within:ring-1 focus-within:ring-navy-primary">
           <Search
@@ -484,7 +475,7 @@ export function ReportFilters({
             <span>
               Keparahan:{" "}
               <b className="font-semibold text-navy-deepest dark:text-blue-pale">
-                {severityLabels[severity]}
+                {severityFilterLabels[severity]}
               </b>
             </span>
             <ChevronDown
@@ -521,7 +512,7 @@ export function ReportFilters({
                       : "text-navy-deepest dark:text-[#AFC0D4]",
                   )}
                 >
-                  <span>{severityLabels[val]}</span>
+                  <span>{severityFilterLabels[val]}</span>
                   {severity === val && (
                     <Check
                       className="w-4 h-4 text-navy-primary dark:text-blue-pale"
@@ -627,7 +618,7 @@ export function ReportFilters({
       </div>
 
       {/* Row 2: Sort, Reset & Export */}
-      <div className="flex items-center justify-between gap-3 flex-wrap">
+      <div className={cn("relative flex flex-wrap items-center justify-between gap-3", openDropdown === "sort" && "z-10")}>
         <div className="flex items-center gap-3 flex-wrap">
           {/* Sorting Dropdown */}
           <div className="relative">

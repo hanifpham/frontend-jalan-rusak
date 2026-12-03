@@ -10,6 +10,8 @@ import {
 } from "lucide-react";
 import { type BackendChatItem } from "@/features/admin-pemdes/api/useAdminPemdesData";
 import { formatMessageTime, formatDateSeparator } from "./chatDateUtils";
+import { PrivateChatImage } from "./PrivateChatImage";
+import { citizenMessageNeedsReply, citizenMessagePreview } from "./chatMessages";
 
 export interface ChatThreadProps {
   messages: BackendChatItem[];
@@ -18,6 +20,8 @@ export interface ChatThreadProps {
   onRetry?: () => void;
   citizenName?: string;
   reportId?: number;
+  replyTargetId?: number | null;
+  onSelectReply?: (chatId: number) => void;
 }
 
 export function ChatThread({
@@ -27,6 +31,8 @@ export function ChatThread({
   onRetry,
   citizenName,
   reportId,
+  replyTargetId,
+  onSelectReply,
 }: ChatThreadProps): React.JSX.Element {
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const prevReportIdRef = useRef<number | undefined>(reportId);
@@ -119,6 +125,9 @@ export function ChatThread({
   const dateDividerText = messages[0]?.waktu_kirim
     ? formatDateSeparator(messages[0].waktu_kirim)
     : null;
+  const citizenMessages = new Map(
+    messages.filter((message) => !message.isAdminMessage).map((message) => [message.id, message]),
+  );
 
   return (
     <div
@@ -193,25 +202,53 @@ export function ChatThread({
             const attachmentName =
               msg.lampiran_balasan?.nama || "Foto Lampiran";
             const hasBalasan = hasBalasanText || Boolean(attachmentUrl);
+            const needsReply = citizenMessageNeedsReply(msg);
+            const original = citizenMessages.get(msg.id);
 
             return (
-              <div key={`chat-msg-${msg.id}`} className="space-y-4">
+              <div key={msg.eventId ?? msg.id} className="space-y-4">
                 {/* Message from Citizen (Left Bubble) */}
-                <div className="flex flex-col items-start max-w-[75%] sm:max-w-[65%]">
-                  <div className="bg-[#EFF4FB] dark:bg-[#12233A] rounded-2xl rounded-tl-none p-3.5 text-sm text-navy-deepest leading-relaxed shadow-xs wrap-anywhere whitespace-pre-wrap">
-                    {msg.pesan}
+                {!msg.isAdminMessage && (
+                  <div className="flex flex-col items-start max-w-[75%] sm:max-w-[65%]">
+                    <div className="bg-[#EFF4FB] dark:bg-[#12233A] rounded-2xl rounded-tl-none p-3.5 text-sm text-navy-deepest leading-relaxed shadow-xs wrap-anywhere whitespace-pre-wrap">
+                      {msg.pesan && <p>{msg.pesan}</p>}
+                      {msg.lampiran_warga && (
+                        <PrivateChatImage chatId={msg.id} attachment={msg.lampiran_warga} onOpen={setLightboxImage} />
+                      )}
+                    </div>
+                    <div className="mt-1 ml-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-medium">
+                      {formattedTimeKirim && (
+                        <span className="text-slate-500 dark:text-[#8FA4BA]">{formattedTimeKirim}</span>
+                      )}
+                      <span className={needsReply
+                        ? "text-amber-700 dark:text-amber-300"
+                        : "text-emerald-700 dark:text-emerald-300"}>
+                        {needsReply ? "Perlu balasan" : "Terjawab"}
+                      </span>
+                      {onSelectReply && (
+                        <button
+                          type="button"
+                          aria-pressed={replyTargetId === msg.id}
+                          onClick={() => onSelectReply(msg.id)}
+                          className="font-semibold text-navy-primary underline dark:text-blue-pale"
+                        >
+                          {needsReply ? "Balas pesan" : "Balas lagi"}
+                        </button>
+                      )}
+                    </div>
                   </div>
-                  {formattedTimeKirim && (
-                    <span className="text-[10px] text-slate-400 dark:text-[#8FA4BA] mt-1 ml-1 font-medium">
-                      {formattedTimeKirim}
-                    </span>
-                  )}
-                </div>
+                )}
 
                 {/* Reply from Admin Pemdes (Right Bubble) */}
                 {hasBalasan && (
                   <div className="flex flex-col items-end max-w-[80%] sm:max-w-[65%] ml-auto">
                     <div className="bg-navy-primary dark:bg-[#5483B3] text-white rounded-2xl rounded-tr-none p-3.5 text-sm leading-relaxed shadow-sm space-y-2.5 max-w-full">
+                      {original && (
+                        <div className="border-l-2 border-white/50 pl-2 text-xs text-white/90">
+                          <p className="font-semibold">Balasan untuk</p>
+                          <p className="line-clamp-1">{citizenMessagePreview(original)}</p>
+                        </div>
+                      )}
                       {/* Optional Text Message */}
                       {hasBalasanText && (
                         <p className="whitespace-pre-wrap wrap-anywhere">
@@ -250,6 +287,7 @@ export function ChatThread({
                     </div>
 
                     <div className="text-[10px] text-slate-400 dark:text-[#8FA4BA] mt-1 mr-1 flex items-center gap-1 justify-end font-medium">
+                      {msg.admin?.name && <span>{msg.admin.name}</span>}
                       {formattedTimeBalas && <span>{formattedTimeBalas}</span>}
                       <CheckCheck
                         className="w-3.5 h-3.5 text-blue-medium dark:text-blue-pale shrink-0"

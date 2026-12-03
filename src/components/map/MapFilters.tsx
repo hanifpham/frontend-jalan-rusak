@@ -11,7 +11,8 @@ import {
   Check,
   Building2,
 } from "lucide-react";
-import { type ReportStatus } from "@/types/domain";
+import { type ReportStatus, type SeverityFilter } from "@/types/domain";
+import { severityLabels } from "@/features/admin-pemdes/api/reportSeverity";
 import { ReportExportModal } from "@/components/reports/ReportExportModal";
 import { cn } from "@/lib/utils";
 
@@ -22,12 +23,7 @@ export type MapAuthorityFilter =
   | "kabupaten"
   | "provinsi"
   | "nasional";
-export type MapSeverityFilter =
-  | "all"
-  | "ringan"
-  | "sedang"
-  | "berat"
-  | "belum_dinilai";
+export type MapSeverityFilter = SeverityFilter;
 export type MapDateFilter = "all" | "today" | "this_week" | "this_month";
 export type MapSortFilter = "default" | "title_asc" | "title_desc" | "status";
 
@@ -117,13 +113,7 @@ export function MapFilters({
     nasional: "Nasional",
   };
 
-  const severityLabels: Record<MapSeverityFilter, string> = {
-    all: "Semua",
-    ringan: "Ringan",
-    sedang: "Sedang",
-    berat: "Berat",
-    belum_dinilai: "Belum Dinilai",
-  };
+  const severityFilterLabels = { all: "Semua", ...severityLabels };
 
   const dateLabels: Record<MapDateFilter, string> = {
     all: "Semua",
@@ -155,10 +145,10 @@ export function MapFilters({
   return (
     <div
       ref={containerRef}
-      className="flex flex-col gap-3.5 w-full select-none"
+      className="relative z-20 flex w-full select-none flex-col gap-3.5"
     >
       {/* Row 1: Search & Filter Pills */}
-      <div className="flex items-center gap-3 flex-wrap">
+      <div className={cn("relative flex flex-wrap items-center gap-3", openDropdown && openDropdown !== "sort" && "z-10")}>
         {/* Search Input */}
         <div className="flex-1 min-w-64 sm:min-w-72 relative flex items-center bg-white dark:bg-[#0D1A2D] border border-blue-pale/50 dark:border-white/10 rounded-full px-4 py-2 shadow-xs transition-all focus-within:border-navy-primary focus-within:ring-1 focus-within:ring-navy-primary">
           <Search
@@ -331,7 +321,7 @@ export function MapFilters({
             <span>
               Keparahan:{" "}
               <b className="font-semibold text-navy-deepest dark:text-blue-pale">
-                {severityLabels[severity]}
+                {severityFilterLabels[severity]}
               </b>
             </span>
             <ChevronDown
@@ -368,7 +358,7 @@ export function MapFilters({
                       : "text-navy-deepest dark:text-[#AFC0D4]",
                   )}
                 >
-                  <span>{severityLabels[val]}</span>
+                  <span>{severityFilterLabels[val]}</span>
                   {severity === val && (
                     <Check
                       className="w-4 h-4 text-navy-primary dark:text-blue-pale"
@@ -447,7 +437,7 @@ export function MapFilters({
       </div>
 
       {/* Row 2: Sort, Reset & Export */}
-      <div className="flex items-center justify-between gap-3 flex-wrap">
+      <div className={cn("relative flex flex-wrap items-center justify-between gap-3", openDropdown === "sort" && "z-10")}>
         <div className="flex items-center gap-3 flex-wrap">
           {/* Sorting Dropdown */}
           <div className="relative">

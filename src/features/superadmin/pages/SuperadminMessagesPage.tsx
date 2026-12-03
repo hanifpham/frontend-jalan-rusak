@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { MessageSquare } from 'lucide-react';
+import { useDesktopMessages } from '@/components/messages/useDesktopMessages';
 import {
   useAdminChatInbox,
   useReportChat,
-  useReplyChat,
   useAdminReportDetail,
 } from '@/features/admin-pemdes/api/useAdminPemdesData';
 import {
@@ -12,11 +12,11 @@ import {
   ConversationList,
   ChatHeader,
   ReportContextBar,
-  ChatThread,
-  MessageComposer,
+  ChatReplyPanel,
 } from '@/components/messages';
 
 export function SuperadminMessagesPage(): React.JSX.Element {
+  const isDesktop = useDesktopMessages();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialReportParam = searchParams.get('reportId');
 
@@ -64,7 +64,7 @@ export function SuperadminMessagesPage(): React.JSX.Element {
 
   // Auto-select first conversation when inbox loads, if nothing selected
   useEffect(() => {
-    if (inbox.length > 0 && selectedReportId === null) {
+    if (isDesktop && inbox.length > 0 && selectedReportId === null) {
       const firstId = inbox[0]?.laporan_id;
       if (firstId) setSelectedReportId(firstId);
     } else if (inbox.length > 0 && selectedReportId !== null) {
@@ -74,7 +74,7 @@ export function SuperadminMessagesPage(): React.JSX.Element {
         if (firstId) setSelectedReportId(firstId);
       }
     }
-  }, [inbox, selectedReportId, initialReportParam]);
+  }, [isDesktop, inbox, selectedReportId, initialReportParam]);
 
   const activeInboxItem = inbox.find(
     (item) => item.laporan_id === selectedReportId
@@ -93,53 +93,9 @@ export function SuperadminMessagesPage(): React.JSX.Element {
     selectedReportId ?? undefined
   );
 
-  // 4. Reply Mutation via PUT /api/admin/chat/:chat_id
-  const replyMutation = useReplyChat(selectedReportId ?? undefined);
-  const [sendError, setSendError] = useState<string | null>(null);
-
-  const handleSendReply = async (
-    messageText: string,
-    attachmentFile?: File | null
-  ) => {
-    if (!selectedReportId || messages.length === 0) return;
-    setSendError(null);
-
-    const unanswered = messages.filter(
-      (m) => !m.balasan && !m.lampiran_balasan?.url && !m.lampiran_balasan_url
-    );
-    const targetChat =
-      unanswered.length > 0
-        ? unanswered[unanswered.length - 1]
-        : messages[messages.length - 1];
-
-    if (!targetChat) return;
-
-    try {
-      await replyMutation.mutateAsync({
-        chatId: targetChat.id,
-        balasan: messageText,
-        lampiran: attachmentFile,
-      });
-      setSendError(null);
-    } catch (err) {
-      const msg =
-        err instanceof Error ? err.message : 'Gagal mengirim balasan chat.';
-      setSendError(msg);
-      throw err;
-    }
-  };
-
   const handleRefreshConversation = async () => {
     await Promise.all([refetchChat(), refetchInbox()]);
   };
-
-  const isComposerDisabled =
-    !selectedReportId || (messages.length === 0 && !isChatLoading);
-
-  const composerDisabledReason =
-    messages.length === 0 && !isChatLoading
-      ? 'Belum ada pesan dari warga untuk dibalas'
-      : undefined;
 
   return (
     <div className="flex flex-col gap-4 max-w-full min-h-0 -mb-12">
@@ -175,7 +131,7 @@ export function SuperadminMessagesPage(): React.JSX.Element {
             selectedReportId === null ? 'hidden lg:block' : 'block'
           }`}
         >
-          <div className="w-full h-full rounded-[24px] bg-white dark:bg-[#0D1A2D] border border-slate-200/80 dark:border-[rgba(193,232,255,0.12)] shadow-sm p-5 flex flex-col min-h-0 overflow-hidden">
+          <div className="w-full h-full rounded-[24px] bg-white dark:bg-[#0D1A2D] border border-slate-200/80 dark:border-[rgba(193,232,255,0.12)] shadow-sm p-3 sm:p-5 flex flex-col min-h-0 overflow-hidden">
             {selectedReportId &&
             (activeInboxItem || reportDetailData?.report) ? (
               <>
@@ -212,7 +168,8 @@ export function SuperadminMessagesPage(): React.JSX.Element {
                   }
                 />
 
-                <ChatThread
+                <ChatReplyPanel
+                  key={selectedReportId}
                   messages={messages}
                   isLoading={isChatLoading}
                   error={chatError instanceof Error ? chatError.message : null}
@@ -222,18 +179,6 @@ export function SuperadminMessagesPage(): React.JSX.Element {
                     reportDetailData?.report?.reporterName
                   }
                   reportId={selectedReportId}
-                />
-
-                <MessageComposer
-                  citizenName={
-                    activeInboxItem?.nama_warga ||
-                    reportDetailData?.report?.reporterName
-                  }
-                  onSend={handleSendReply}
-                  isSending={replyMutation.isPending}
-                  error={sendError}
-                  disabled={isComposerDisabled}
-                  disabledReason={composerDisabledReason}
                   quickReplies={[
                     'Laporan telah ditinjau Superadmin',
                     'Aduan sedang dikoordinasikan dengan instansi terkait',

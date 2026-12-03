@@ -25,15 +25,13 @@ export function ConversationList({
   const [searchQuery, setSearchQuery] = useState("");
   const [activeFilter, setActiveFilter] = useState<InboxFilterType>("all");
 
-  // Filter conversations by search and tab
+  const pendingConversations = useMemo(
+    () => conversations.filter((item) => item.menunggu_balasan_admin),
+    [conversations],
+  );
   const filteredConversations = useMemo(() => {
-    return conversations.filter((item) => {
-      // 1. Tab filter
-      if (activeFilter === "needs_reply" && !item.menunggu_balasan_admin) {
-        return false;
-      }
-
-      // 2. Search query filter
+    const visible = activeFilter === "needs_reply" ? pendingConversations : conversations;
+    return visible.filter((item) => {
       if (!searchQuery.trim()) return true;
 
       const q = searchQuery.toLowerCase().trim();
@@ -51,22 +49,19 @@ export function ConversationList({
         lastMessage.includes(q)
       );
     });
-  }, [conversations, searchQuery, activeFilter]);
+  }, [conversations, pendingConversations, searchQuery, activeFilter]);
 
   const totalContacts = conversations.length;
-  const needsReplyCount = useMemo(
-    () => conversations.filter((c) => c.menunggu_balasan_admin).length,
-    [conversations],
-  );
+  const needsReplyCount = pendingConversations.length;
 
   return (
     <div className="w-full h-full rounded-[24px] bg-white dark:bg-[#0D1A2D] border border-slate-200/80 dark:border-[rgba(193,232,255,0.12)] shadow-sm p-4 flex flex-col min-h-0 overflow-hidden">
       {/* 1. Header Card: Title & Contact Count */}
-      <div className="flex items-center justify-between pb-2 shrink-0">
+      <div className="flex shrink-0 items-center justify-between gap-2 pb-2">
         <h2 className="text-sm font-bold text-navy-deepest">
           Daftar Percakapan
         </h2>
-        <span className="bg-[#EFF4FF] dark:bg-[#5483B3]/20 text-navy-primary dark:text-blue-pale text-[11px] font-semibold px-2.5 py-0.5 rounded-full select-none">
+        <span className="bg-[#EFF4FF] dark:bg-[#5483B3]/20 text-navy-primary dark:text-blue-pale text-[11px] font-semibold px-2.5 py-0.5 shrink-0 whitespace-nowrap rounded-full select-none">
           {totalContacts} Kontak
         </span>
       </div>
@@ -81,6 +76,7 @@ export function ConversationList({
           type="text"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
+          aria-label="Cari percakapan"
           placeholder="Cari nama warga atau ID laporan..."
           className="w-full bg-slate-100/80 dark:bg-[#12233A] border-none rounded-full pl-9 pr-8 py-2 text-xs text-navy-deepest placeholder-slate-400 dark:placeholder-[#8FA4BA] focus:ring-1 focus:ring-blue-medium outline-none transition"
         />
@@ -96,12 +92,13 @@ export function ConversationList({
         )}
       </div>
 
-      {/* 3. Filter Tabs (Semua & Perlu Respon) */}
-      <div className="flex gap-2 mt-3 pb-2.5 border-b border-slate-100 dark:border-white/10 shrink-0">
+      {/* Conversation filters */}
+      <div className="mt-3 flex shrink-0 flex-wrap gap-2 border-b border-slate-100 pb-2.5 dark:border-white/10">
         <button
           type="button"
           onClick={() => setActiveFilter("all")}
-          className={`text-xs font-semibold px-3 py-1 rounded-full transition-all cursor-pointer ${
+          aria-pressed={activeFilter === "all"}
+          className={`whitespace-nowrap text-xs font-semibold px-3 py-1 rounded-full transition-all cursor-pointer ${
             activeFilter === "all"
               ? "bg-navy-primary text-white shadow-xs"
               : "text-slate-600 dark:text-[#AFC0D4] hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5"
@@ -110,19 +107,18 @@ export function ConversationList({
           Semua ({totalContacts})
         </button>
 
-        {needsReplyCount > 0 && (
-          <button
+        <button
             type="button"
             onClick={() => setActiveFilter("needs_reply")}
-            className={`text-xs font-medium px-3 py-1 rounded-full transition-all cursor-pointer ${
+            aria-pressed={activeFilter === "needs_reply"}
+            className={`whitespace-nowrap text-xs font-medium px-3 py-1 rounded-full transition-all cursor-pointer ${
               activeFilter === "needs_reply"
                 ? "bg-navy-primary text-white font-semibold shadow-xs"
                 : "text-slate-600 dark:text-[#AFC0D4] hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/5"
             }`}
           >
-            Perlu Respon ({needsReplyCount})
-          </button>
-        )}
+            Perlu balasan ({needsReplyCount})
+        </button>
       </div>
 
       {/* 4. Conversation Items Scrollable List */}

@@ -1,232 +1,421 @@
-import React, { useState, useEffect } from "react";
+import { useState, type FormEvent } from "react";
 import {
-  ShieldAlert,
-  Save,
+  CheckCircle2,
+  Clock,
   Loader2,
-  CheckCircle,
-  AlertCircle,
-  Info,
-  Lock,
+  RotateCcw,
+  ShieldCheck,
+  UserCheck,
 } from "lucide-react";
-import { type Severity } from "@/types/domain";
-import { useUpdateReportSeverity } from "@/features/admin-pemdes/api/useAdminPemdesData";
+import {
+  severityLevels,
+  type Severity,
+  type SeverityVerificationStatus,
+} from "@/types/domain";
+import {
+  useAdminSeverityHistory,
+  useUpdateReportSeverity,
+} from "@/features/admin-pemdes/api/useAdminPemdesData";
+import {
+  severityDecisionLabels,
+  severityDecisionSchema,
+  severityLabels,
+  type SeverityDecision,
+} from "@/features/admin-pemdes/api/reportSeverity";
+import { SeverityBadge } from "@/components/ui/Badge";
+import { formatRoleLabel } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 
-export interface ReportSeverityUpdateCardProps {
+interface ReportSeverityUpdateCardProps {
   reportId: number;
-  initialSeverity?: Severity;
+  officialSeverity: Severity | null;
+  verificationStatus: SeverityVerificationStatus | null;
+  verifiedBy?: number | null;
+  verifiedAt?: string | null;
+  estimate?: Severity;
   isAuthorized: boolean;
-  authorityLabel?: string;
 }
 
-const SEVERITY_OPTIONS: {
-  value: Severity;
-  label: string;
-  desc: string;
-  badgeClass: string;
-  activeBorder: string;
-}[] = [
-  {
-    value: "belum_dinilai",
-    label: "Belum Dinilai",
-    desc: "Menunggu verifikasi lapangan petugas",
-    badgeClass: "bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-300 border-slate-300 dark:border-white/10",
-    activeBorder: "border-slate-500 ring-2 ring-slate-500/20 bg-slate-50/70 dark:bg-white/5",
+const verificationDateFormatter = new Intl.DateTimeFormat("id-ID", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "Asia/Jakarta",
+});
+
+const severityOptionStyles: Record<Severity, { active: string; dot: string; accentBorder: string }> = {
+  ringan: {
+    active: "bg-status-selesai text-white border-status-selesai shadow-xs",
+    dot: "bg-status-selesai",
+    accentBorder: "border-l-status-selesai",
   },
-  {
-    value: "ringan",
-    label: "Ringan",
-    desc: "Kerusakan minor, lalu lintas aman",
-    badgeClass: "bg-emerald-500/15 text-status-selesai dark:text-emerald-400 border-emerald-500/30",
-    activeBorder: "border-emerald-500 ring-2 ring-emerald-500/20 bg-emerald-50/50 dark:bg-emerald-950/20",
+  sedang: {
+    active: "bg-severity-sedang text-white border-severity-sedang shadow-xs",
+    dot: "bg-severity-sedang",
+    accentBorder: "border-l-severity-sedang",
   },
-  {
-    value: "sedang",
-    label: "Sedang",
-    desc: "Mengganggu kenyamanan & kecepatan",
-    badgeClass: "bg-amber-500/15 text-[#B45309] dark:text-amber-400 border-amber-500/30",
-    activeBorder: "border-amber-500 ring-2 ring-amber-500/20 bg-amber-50/50 dark:bg-amber-950/20",
+  berat: {
+    active: "bg-severity-berat text-white border-severity-berat shadow-xs",
+    dot: "bg-severity-berat",
+    accentBorder: "border-l-severity-berat",
   },
-  {
-    value: "berat",
-    label: "Berat",
-    desc: "Berbahaya, risiko kecelakaan tinggi",
-    badgeClass: "bg-red-500/15 text-severity-berat dark:text-red-400 border-red-500/30",
-    activeBorder: "border-red-500 ring-2 ring-red-500/20 bg-red-50/50 dark:bg-red-950/20",
-  },
-];
+};
+
+function formatVerifiedDate(dateStr?: string | null): string {
+  if (!dateStr) return "Belum tersedia";
+  const parsed = new Date(dateStr);
+  if (isNaN(parsed.getTime())) return "Belum tersedia";
+  return `${verificationDateFormatter.format(parsed)} WIB`;
+}
 
 export function ReportSeverityUpdateCard({
   reportId,
-  initialSeverity = "belum_dinilai",
+  officialSeverity,
+  verificationStatus,
+  verifiedBy,
+  verifiedAt,
+  estimate,
   isAuthorized,
-  authorityLabel,
-}: ReportSeverityUpdateCardProps): React.JSX.Element {
-  const [selectedSeverity, setSelectedSeverity] = useState<Severity>(initialSeverity);
-  const [successFeedback, setSuccessFeedback] = useState<string | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+}: ReportSeverityUpdateCardProps) {
+  const mutation = useUpdateReportSeverity();
+  const history = useAdminSeverityHistory(reportId);
+  const [reassessing, setReassessing] = useState(false);
+  const [decision, setDecision] = useState<SeverityDecision>(
+    estimate ? "confirm_ai" : "manual_assessment",
+  );
+  const [severity, setSeverity] = useState<Severity | "">("");
+  const [note, setNote] = useState("");
 
-  const updateMutation = useUpdateReportSeverity();
+  const verified = verificationStatus === "verified";
+  const showForm =
+    isAuthorized &&
+    (verificationStatus === "pending" || (verified && reassessing));
+  const selectedDecision = estimate ? decision : "manual_assessment";
+  const needsAssessment = selectedDecision !== "confirm_ai";
+  const choices: SeverityDecision[] = estimate
+    ? ["confirm_ai", "correct_ai", "manual_assessment"]
+    : ["manual_assessment"];
 
-  useEffect(() => {
-    setSelectedSeverity(initialSeverity || "belum_dinilai");
-  }, [initialSeverity]);
+  const latestDecision =
+    history.data && history.data.length > 0
+      ? history.data[history.data.length - 1]
+      : undefined;
 
-  const hasChanged = selectedSeverity !== (initialSeverity || "belum_dinilai");
+  const verifierName =
+    latestDecision?.admin_name ||
+    (verifiedBy ? `Admin #${verifiedBy}` : "Admin berwenang");
+  const verifierRole = latestDecision?.admin_role
+    ? formatRoleLabel(latestDecision.admin_role)
+    : undefined;
+  const effectiveVerifiedAt = latestDecision?.verified_at || verifiedAt;
+  const accentBorder = officialSeverity
+    ? severityOptionStyles[officialSeverity].accentBorder
+    : "border-l-navy-primary";
 
-  const handleSave = () => {
-    if (!hasChanged || !isAuthorized) return;
-    setErrorMessage(null);
-    setSuccessFeedback(null);
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!showForm || mutation.isPending) return;
+    const result = severityDecisionSchema.safeParse({
+      decision: selectedDecision,
+      severity,
+      note,
+    });
+    if (!result.success) return;
 
-    updateMutation.mutate(
-      { id: reportId, severity: selectedSeverity },
+    mutation.mutate(
+      { id: reportId, ...result.data },
       {
         onSuccess: () => {
-          setSuccessFeedback("Tingkat keparahan resmi berhasil disimpan dan disinkronkan.");
-          setTimeout(() => setSuccessFeedback(null), 4000);
+          setReassessing(false);
+          setSeverity("");
+          setNote("");
         },
-        onError: (err: unknown) => {
-          const errObj = err as { response?: { data?: { message?: string } }; message?: string };
-          const msg =
-            errObj?.response?.data?.message ||
-            errObj?.message ||
-            "Gagal memperbarui tingkat keparahan.";
-          setErrorMessage(msg);
-          // Do not fake UI change on error: retain original
-          setSelectedSeverity(initialSeverity || "belum_dinilai");
-        },
-      }
+      },
     );
-  };
+  }
 
   return (
-    <div className="bg-white dark:bg-[#0D1A2D] rounded-card border border-blue-pale/40 dark:border-[rgba(193,232,255,0.12)] shadow-sm p-6 flex flex-col gap-4">
-      {/* Header */}
-      <div className="flex items-center justify-between border-b border-gray-100 dark:border-white/10 pb-4">
-        <div className="flex items-center gap-2">
-          <ShieldAlert className="w-5 h-5 text-navy-primary dark:text-blue-pale" aria-hidden="true" />
-          <h2 className="text-[17px] font-bold text-navy-deepest">
-            Penilaian Tingkat Keparahan
+    <section
+      aria-label="Verifikasi keparahan"
+      className="rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#0D1A2D] p-4 sm:p-5 shadow-[0_1px_3px_rgba(2,16,36,0.04),0_4px_16px_rgba(2,16,36,0.03)] dark:shadow-black/20 flex flex-col gap-3.5"
+    >
+      {/* Single-line Crisp Card Header */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-white/10">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="grid size-7 place-items-center rounded-lg bg-navy-primary/8 dark:bg-blue-pale/12 text-navy-primary dark:text-blue-pale shrink-0">
+            <ShieldCheck className="size-4" aria-hidden="true" />
+          </span>
+          <h2 className="text-sm sm:text-[15px] font-bold text-navy-deepest truncate">
+            Verifikasi Keparahan
           </h2>
         </div>
 
-        <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-blue-pale/30 dark:bg-[#5483B3]/20 text-navy-primary dark:text-blue-pale border border-blue-supporting/30 dark:border-[#5483B3]/40 select-none">
-          Penilaian Resmi Admin
-        </span>
+        {verified ? (
+          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-900/50 px-2.5 py-0.5 text-[11px] font-bold text-status-selesai">
+            <CheckCircle2 className="size-3" aria-hidden="true" />
+            <span>Terverifikasi</span>
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-900/50 px-2.5 py-0.5 text-[11px] font-bold text-amber-800 dark:text-amber-300">
+            <Clock className="size-3" aria-hidden="true" />
+            <span>Menunggu Verifikasi</span>
+          </span>
+        )}
       </div>
 
-      {/* Distinction notice */}
-      <div className="p-3 rounded-xl bg-blue-pale/15 dark:bg-[#5483B3]/10 border border-blue-pale/40 dark:border-white/10 flex items-start gap-2.5 text-[12px] text-muted dark:text-[#AFC0D4]">
-        <Info className="w-4 h-4 text-navy-primary dark:text-blue-pale shrink-0 mt-0.5" aria-hidden="true" />
-        <p className="leading-relaxed">
-          Tingkat keparahan ditetapkan secara objektif oleh admin berwenang berdasarkan pemeriksaan visual/lapangan, bukan estimasi probabilitas AI.
-        </p>
-      </div>
+      {/* Verified Summary Card */}
+      {verified && !showForm && (
+        <div
+          className={`rounded-xl bg-canvas/75 dark:bg-white/4 border border-slate-200/70 dark:border-white/10 border-l-3 ${accentBorder} p-3.5 space-y-3`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-semibold text-muted dark:text-[#8FA4BA]">
+                Keparahan Resmi
+              </span>
+              <SeverityBadge
+                severity={officialSeverity}
+                verificationStatus={verificationStatus}
+                className="py-0.5 px-2.5 text-[11px]"
+              />
+            </div>
 
-      {/* Read-Only Notice if Unauthorized */}
-      {!isAuthorized ? (
-        <div className="p-4 rounded-xl bg-amber-50/80 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/30 flex items-start gap-3">
-          <Lock className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" aria-hidden="true" />
-          <div className="space-y-1 text-[12px]">
-            <p className="font-bold text-navy-deepest dark:text-amber-300">
-              Di Luar Kewenangan Penilaian
-            </p>
-            <p className="text-muted dark:text-[#AFC0D4]">
-              Anda hanya memiliki hak pantau untuk laporan {authorityLabel || "kewenangan ini"}. Penilaian keparahan hanya dapat ditetapkan oleh instansi pengelola jalan yang sah.
-            </p>
+            {isAuthorized && (
+              <button
+                type="button"
+                onClick={() => {
+                  mutation.reset();
+                  setSeverity(officialSeverity ?? "");
+                  setReassessing(true);
+                }}
+                className="inline-flex items-center gap-1 rounded-full border border-navy-primary/25 dark:border-blue-pale/30 bg-white dark:bg-[#0D1A2D] hover:bg-canvas dark:hover:bg-white/10 px-3 py-1 text-[11px] font-semibold text-navy-primary dark:text-blue-pale transition-colors cursor-pointer"
+              >
+                <RotateCcw className="size-3" aria-hidden="true" />
+                <span>Verifikasi Ulang</span>
+              </button>
+            )}
           </div>
+
+          <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 pt-2.5 border-t border-slate-200/70 dark:border-white/10 text-xs">
+            <div className="min-w-0">
+              <dt className="text-[11px] text-muted dark:text-[#8FA4BA] flex items-center gap-1">
+                <UserCheck className="size-3 shrink-0" aria-hidden="true" />
+                <span>Petugas Verifikasi</span>
+              </dt>
+              <dd className="mt-0.5 font-semibold text-navy-deepest truncate">
+                {verifierName}
+                {verifierRole ? ` · ${verifierRole}` : ""}
+              </dd>
+            </div>
+
+            <div className="min-w-0">
+              <dt className="text-[11px] text-muted dark:text-[#8FA4BA]">
+                Waktu Verifikasi
+              </dt>
+              <dd className="mt-0.5 font-semibold text-navy-deepest tabular-nums">
+                {formatVerifiedDate(effectiveVerifiedAt)}
+              </dd>
+            </div>
+
+            {latestDecision && (
+              <div className="sm:col-span-2 min-w-0">
+                <dt className="text-[11px] text-muted dark:text-[#8FA4BA]">
+                  Metode &amp; Catatan Keputusan
+                </dt>
+                <dd className="mt-0.5 text-xs text-navy-deepest dark:text-[#AFC0D4] leading-relaxed">
+                  <span className="font-semibold">
+                    {severityDecisionLabels[latestDecision.decision]}
+                  </span>
+                  {latestDecision.note
+                    ? ` — ${latestDecision.note}`
+                    : " — Tanpa catatan tambahan."}
+                </dd>
+              </div>
+            )}
+          </dl>
         </div>
-      ) : (
-        <>
-          {/* Options Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-            {SEVERITY_OPTIONS.map((opt) => {
-              const isSelected = selectedSeverity === opt.value;
-              return (
+      )}
+
+      {/* Unauthorized / Missing Verification Status Notices */}
+      {!isAuthorized && !verified && (
+        <p className="rounded-xl bg-canvas/70 dark:bg-white/4 px-3 py-2.5 text-xs text-muted dark:text-[#8FA4BA]">
+          Mode pantau saja — verifikasi keparahan hanya dapat dilakukan oleh admin sesuai kewenangan jalan.
+        </p>
+      )}
+      {isAuthorized && verificationStatus === null && (
+        <p className="rounded-xl bg-canvas/70 dark:bg-white/4 px-3 py-2.5 text-xs text-muted dark:text-[#8FA4BA]">
+          Status verifikasi belum tersedia dari server.
+        </p>
+      )}
+
+      {/* Verification / Re-verification Form */}
+      {showForm && (
+        <form onSubmit={handleSubmit} aria-busy={mutation.isPending}>
+          <fieldset disabled={mutation.isPending} className="flex flex-col gap-3 min-w-0">
+            {choices.length > 1 ? (
+              <div className="flex flex-col gap-1.5">
+                <span className="text-xs font-bold text-navy-deepest">
+                  Metode Verifikasi
+                </span>
+                <div
+                  className="grid grid-cols-1 sm:grid-cols-3 gap-1 rounded-xl bg-canvas dark:bg-[#07111F] p-1 border border-slate-200/75 dark:border-white/10"
+                  role="radiogroup"
+                  aria-label="Pilih tindakan verifikasi keparahan"
+                >
+                  {choices.map((choice) => {
+                    const isActive = selectedDecision === choice;
+                    return (
+                      <button
+                        key={choice}
+                        type="button"
+                        role="radio"
+                        aria-checked={isActive}
+                        onClick={() => {
+                          mutation.reset();
+                          setDecision(choice);
+                        }}
+                        className={cn(
+                          "rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-all cursor-pointer select-none",
+                          isActive
+                            ? "bg-navy-primary text-white shadow-xs"
+                            : "text-muted dark:text-[#8FA4BA] hover:bg-white dark:hover:bg-white/10 hover:text-navy-deepest",
+                        )}
+                      >
+                        {severityDecisionLabels[choice]}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
+              <p className="rounded-xl bg-canvas/70 dark:bg-white/4 px-3 py-2 text-xs text-muted dark:text-[#8FA4BA]">
+                Estimasi AI belum tersedia. Tetapkan keparahan resmi melalui penilaian manual.
+              </p>
+            )}
+
+            {needsAssessment ? (
+              <div className="flex flex-col gap-1.5">
+                <span className="text-xs font-bold text-navy-deepest">
+                  Keparahan Resmi <span className="text-severity-berat">*</span>
+                </span>
+                <div
+                  className="grid grid-cols-3 gap-2"
+                  role="radiogroup"
+                  aria-label="Keparahan resmi"
+                >
+                  {severityLevels.map((level) => {
+                    const isSelected = severity === level;
+                    const styles = severityOptionStyles[level];
+                    return (
+                      <button
+                        key={level}
+                        type="button"
+                        role="radio"
+                        aria-checked={isSelected}
+                        onClick={() => setSeverity(level)}
+                        className={cn(
+                          "flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition-all cursor-pointer select-none",
+                          isSelected
+                            ? styles.active
+                            : "border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#12233A] text-navy-deepest hover:bg-canvas dark:hover:bg-white/10",
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            "size-2 rounded-full",
+                            isSelected ? "bg-white" : styles.dot,
+                          )}
+                          aria-hidden="true"
+                        />
+                        <span>{severityLabels[level]}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center justify-between gap-2 rounded-xl bg-blue-pale/20 dark:bg-blue-medium/10 px-3 py-2 text-xs">
+                <span className="text-navy-primary dark:text-blue-pale font-medium">
+                  Konfirmasi estimasi AI sebagai keparahan resmi:
+                </span>
+                <strong className="shrink-0 font-extrabold text-navy-deepest">
+                  {estimate ? severityLabels[estimate] : "Belum tersedia"}
+                </strong>
+              </div>
+            )}
+
+            <label className="flex flex-col gap-1.5 text-xs font-bold text-navy-deepest">
+              <span className="flex items-center justify-between">
+                <span>
+                  Catatan Keputusan{" "}
+                  {needsAssessment && (
+                    <span className="text-severity-berat">*</span>
+                  )}
+                </span>
+                <span className="text-[11px] font-normal text-muted dark:text-[#8FA4BA]">
+                  {needsAssessment ? "Wajib diisi" : "Opsional"}
+                </span>
+              </span>
+              <textarea
+                rows={2}
+                required={needsAssessment}
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+                placeholder={
+                  needsAssessment
+                    ? "Tuliskan hasil tinjauan lapangan atau alasan koreksi estimasi AI..."
+                    : "Tambahkan catatan verifikasi singkat (opsional)..."
+                }
+                className="w-full rounded-xl border border-slate-200/85 dark:border-white/10 bg-white dark:bg-[#12233A] px-3 py-2 text-xs text-navy-deepest placeholder:text-muted/60 dark:placeholder:text-[#8FA4BA]/60 focus:outline-none focus:border-navy-primary focus:ring-1 focus:ring-navy-primary transition-all resize-y"
+              />
+            </label>
+
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {verified && (
                 <button
-                  key={opt.value}
                   type="button"
                   onClick={() => {
-                    setSelectedSeverity(opt.value);
-                    setSuccessFeedback(null);
-                    setErrorMessage(null);
+                    mutation.reset();
+                    setReassessing(false);
                   }}
-                  disabled={updateMutation.isPending}
-                  className={cn(
-                    "text-left p-3 rounded-xl border transition-all cursor-pointer flex flex-col gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-medium",
-                    isSelected
-                      ? opt.activeBorder
-                      : "border-gray-200/80 dark:border-white/10 hover:border-gray-300 dark:hover:border-white/20 bg-white dark:bg-[#07111F]"
-                  )}
+                  className="rounded-full px-3.5 py-2 text-xs font-semibold text-muted hover:bg-canvas dark:hover:bg-white/5 transition-colors cursor-pointer"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className={cn("text-[11px] font-bold px-2 py-0.5 rounded-full border", opt.badgeClass)}>
-                      {opt.label}
-                    </span>
-                    <span
-                      className={cn(
-                        "w-3.5 h-3.5 rounded-full border flex items-center justify-center transition-all",
-                        isSelected
-                          ? "border-navy-primary bg-navy-primary dark:border-blue-pale dark:bg-blue-pale"
-                          : "border-gray-300 dark:border-white/20"
-                      )}
-                    >
-                      {isSelected && <span className="w-1.5 h-1.5 rounded-full bg-white dark:bg-[#001234]" />}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-muted dark:text-[#8FA4BA] line-clamp-1">
-                    {opt.desc}
-                  </p>
+                  Batal
                 </button>
-              );
-            })}
-          </div>
-
-          {/* Feedback Alerts */}
-          {errorMessage && (
-            <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/40 flex items-start gap-2.5 text-[12px] text-severity-berat">
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-              <span>{errorMessage}</span>
-            </div>
-          )}
-
-          {successFeedback && (
-            <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/40 flex items-start gap-2.5 text-[12px] text-emerald-700 dark:text-emerald-300">
-              <CheckCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-              <span>{successFeedback}</span>
-            </div>
-          )}
-
-          {/* Save Action Button */}
-          <div className="flex items-center justify-end gap-3 pt-2 border-t border-gray-100 dark:border-white/10">
-            <button
-              type="button"
-              onClick={handleSave}
-              disabled={!hasChanged || updateMutation.isPending}
-              className={cn(
-                "inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-[13px] font-semibold transition-all shadow-xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-medium",
-                hasChanged && !updateMutation.isPending
-                  ? "bg-navy-primary hover:bg-navy-deepest text-white active:scale-98"
-                  : "bg-slate-100 dark:bg-white/5 text-slate-400 dark:text-slate-500 cursor-not-allowed border border-slate-200 dark:border-white/10 shadow-none"
               )}
-            >
-              {updateMutation.isPending ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                  <span>Menyimpan...</span>
-                </>
-              ) : (
-                <>
-                  <Save className="w-4 h-4" aria-hidden="true" />
-                  <span>Simpan Penilaian</span>
-                </>
-              )}
-            </button>
-          </div>
-        </>
+              <button
+                type="submit"
+                disabled={needsAssessment && (!severity || !note.trim())}
+                className="inline-flex items-center justify-center gap-1.5 rounded-full bg-navy-primary hover:bg-navy-deepest px-4 py-2 text-xs font-bold text-white shadow-xs transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {mutation.isPending && (
+                  <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                )}
+                <span>
+                  {mutation.isPending ? "Menyimpan…" : "Simpan Verifikasi"}
+                </span>
+              </button>
+            </div>
+          </fieldset>
+        </form>
       )}
-    </div>
+
+      {mutation.isError && (
+        <p
+          role="alert"
+          className="wrap-break-word rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200/80 dark:border-red-900/40 px-3 py-2 text-xs text-red-800 dark:text-red-200"
+        >
+          {mutation.error.message}
+        </p>
+      )}
+      {mutation.isSuccess && (
+        <p
+          role="status"
+          className="rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-900/40 px-3 py-2 text-xs font-medium text-emerald-700 dark:text-emerald-300"
+        >
+          Keparahan resmi berhasil disimpan. Badge keparahan dan prioritas telah diperbarui.
+        </p>
+      )}
+    </section>
   );
 }
 

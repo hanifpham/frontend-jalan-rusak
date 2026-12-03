@@ -57,7 +57,7 @@ export function toChatItems(events: ChatMessageEvent[]): BackendChatItem[] {
 export function citizenMessageNeedsReply(message: BackendChatItem): boolean {
   return !message.isAdminMessage && (
     message.menunggu_balasan_admin ??
-    !Boolean(message.balasan || message.lampiran_balasan?.url || message.lampiran_balasan_url)
+    !(message.balasan || message.lampiran_balasan?.url || message.lampiran_balasan_url)
   );
 }
 

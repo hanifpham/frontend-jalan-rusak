@@ -1,4 +1,4 @@
-import { type Role } from './domain';
+import { type AdminRole, type Role } from './domain';
 
 export type WilayahType = 'desa' | 'kabupaten' | 'provinsi' | 'nasional';
 
@@ -44,7 +44,7 @@ export interface CreateUserPayload {
   name: string;
   email: string;
   password: string;
-  role: Role;
+  role: AdminRole;
   wilayah_id?: number | null;
 }
 

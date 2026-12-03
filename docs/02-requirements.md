@@ -16,7 +16,8 @@
 -   FR-AUTH-006 no backend secrets in browser.
 -   FR-AUTH-007 admin creation belongs to Superadmin, subject to
     verified endpoint.
--   FR-AUTH-008 forgot-password/refresh-token: UNKNOWN.
+-   FR-AUTH-008 pemulihan kata sandi dengan OTP email — CONFIRMED. Refresh token — UNKNOWN.
+-   Registrasi Warga tersedia di Mobile dengan OTP email dan CAPTCHA. Portal Web melayani akun administratif — CONFIRMED.
 
 ### Dashboard
 

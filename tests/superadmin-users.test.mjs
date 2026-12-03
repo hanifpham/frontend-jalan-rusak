@@ -12,11 +12,26 @@ const vite = await createServer({
 });
 after(() => vite.close());
 
-const { listManagedUsers, updateManagedUser, deleteManagedUser } =
+const { createManagedUser, listManagedUsers, updateManagedUser, deleteManagedUser } =
   await vite.ssrLoadModule('/src/features/superadmin/api/superadminUsers.ts');
 
 const account = { name: 'Synthetic admin', email: 'admin@example.invalid', role: 'admin_pu' };
 const list = users => Response.json({ data: { users, page: 1, limit: 10, total: users.length } });
+
+test('Web creates administrative users only', async (t) => {
+  const payload = { ...account, password: 'test-password' };
+  const fetch = t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(new URL(url).pathname, '/api/superadmin/users');
+    assert.equal(options.method, 'POST');
+    assert.deepEqual(JSON.parse(options.body), payload);
+    return Response.json({ data: { ...account, id: 17 } });
+  });
+
+  await assert.rejects(createManagedUser({ ...payload, role: 'warga' }), /akun administratif/);
+  assert.equal(fetch.mock.callCount(), 0);
+  assert.equal((await createManagedUser(payload)).id, 17);
+  assert.equal(fetch.mock.callCount(), 1);
+});
 
 test('GET normalizes canonical and legacy users for edit and delete', async (t) => {
   const seen = [];

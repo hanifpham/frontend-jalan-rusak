@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isAdminRole } from '@/lib/permissions';
 import { apiClient, type RequestOptions } from '@/services/api/client';
 import { type CreateUserPayload, type UpdateUserPayload } from '@/types/superadmin';
 
@@ -41,6 +42,9 @@ export async function listManagedUsers(options?: RequestOptions) {
 }
 
 export async function createManagedUser(payload: CreateUserPayload) {
+  if (!isAdminRole(payload.role)) {
+    throw new Error('Portal Web hanya dapat menambahkan akun administratif.');
+  }
   return userResponse.parse(await apiClient.post<unknown>(usersPath, payload)).data;
 }
 

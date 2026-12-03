@@ -1,6 +1,7 @@
 import { normalizeHttpError } from './errors';
 
 export interface RequestOptions extends Omit<RequestInit, 'body'> {
+  auth?: boolean;
   params?: Record<string, string | number | boolean | undefined | null>;
   token?: string | null;
   body?: unknown;
@@ -55,7 +56,7 @@ export async function request<T>(
   const headers = new Headers(options.headers || {});
 
   // Authorization bearer token handling
-  const token = options.token ?? activeAuthToken;
+  const token = options.auth === false ? null : options.token ?? activeAuthToken;
   if (token && !headers.has('Authorization')) {
     headers.set('Authorization', `Bearer ${token}`);
   }
@@ -124,7 +125,7 @@ export async function request<T>(
   }
 
   if (!response.ok) {
-    if (response.status === 401 && !normalizedEndpoint.includes('/login')) {
+    if (response.status === 401 && options.auth !== false && !normalizedEndpoint.includes('/login')) {
       unauthorizedHandler?.();
     }
     throw normalizeHttpError(response.status, parsedData);

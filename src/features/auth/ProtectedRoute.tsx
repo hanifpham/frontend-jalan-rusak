@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
+import { isAdminRole, webAdminOnlyMessage } from '@/lib/permissions';
 import { useAuth } from './useAuth';
 
 export interface ProtectedRouteProps {
@@ -9,21 +10,21 @@ export interface ProtectedRouteProps {
 export function ProtectedRoute({ children }: ProtectedRouteProps) {
   const { isAuthenticated, role, logout } = useAuth();
   const location = useLocation();
+  const invalidSessionRole = isAuthenticated && !isAdminRole(role);
+
+  useEffect(() => {
+    if (invalidSessionRole) logout();
+  }, [invalidSessionRole, logout]);
 
   if (!isAuthenticated) {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
-  // Align website access with product architecture: Warga must use the mobile application
-  if (role === 'warga') {
-    logout();
+  if (invalidSessionRole) {
     return (
       <Navigate
         to="/login"
-        state={{
-          serverError:
-            'Akses Ditolak: Portal web ini khusus untuk staf administratif (Admin Pemdes, Admin PU, dan Superadmin). Warga / Pelapor silakan gunakan aplikasi mobile ROADIS.',
-        }}
+        state={{ serverError: webAdminOnlyMessage }}
         replace
       />
     );

@@ -20,9 +20,10 @@ import {
   useDeleteUser,
 } from '@/features/superadmin/api/useSuperadminUsers';
 import { useSuperadminWilayah } from '@/features/superadmin/api/useSuperadminWilayah';
-import { type Role } from '@/types/domain';
+import { adminRoles, type Role } from '@/types/domain';
 import { type SuperadminUser } from '@/types/superadmin';
 import { formatDateTimeIndo } from '@/lib/date';
+import { formatRoleLabel, isAdminRole } from '@/lib/permissions';
 import { ReportPagination } from '@/components/reports/ReportPagination';
 import { cn } from '@/lib/utils';
 
@@ -111,7 +112,7 @@ export function SuperadminUsersPage(): React.JSX.Element {
     name: '',
     email: '',
     password: '',
-    role: 'warga' as Role,
+    role: 'admin_pemdes' as Role,
     wilayah_id: '' as string,
   });
   const [formError, setFormError] = useState<string | null>(null);
@@ -121,7 +122,7 @@ export function SuperadminUsersPage(): React.JSX.Element {
       name: '',
       email: '',
       password: '',
-      role: 'warga',
+      role: 'admin_pemdes',
       wilayah_id: '',
     });
     setFormError(null);
@@ -158,6 +159,10 @@ export function SuperadminUsersPage(): React.JSX.Element {
     }
     if (!formData.password || formData.password.length < 6) {
       setFormError('Password minimal 6 karakter.');
+      return;
+    }
+    if (!isAdminRole(formData.role)) {
+      setFormError('Portal Web hanya dapat menambahkan akun administratif.');
       return;
     }
     if (formData.role === 'admin_pemdes' && !formData.wilayah_id) {
@@ -593,10 +598,9 @@ export function SuperadminUsersPage(): React.JSX.Element {
                   }}
                   className="w-full px-3.5 py-2.5 rounded-2xl border border-blue-pale/50 dark:border-white/10 text-xs text-navy-deepest focus:outline-none focus:ring-2 focus:ring-blue-medium bg-white dark:bg-[#12233A]"
                 >
-                  <option value="warga">Warga / Pelapor</option>
-                  <option value="admin_pemdes">Admin Pemdes</option>
-                  <option value="admin_pu">Admin Dinas PU</option>
-                  <option value="super_admin">Superadmin</option>
+                  {adminRoles.map((role) => (
+                    <option key={role} value={role}>{formatRoleLabel(role)}</option>
+                  ))}
                 </select>
               </div>
 

@@ -3,7 +3,9 @@
  * Source of Truth: docs/00-project-context.md, docs/05-api-contract.md, docs/06-data-model.md
  */
 
-export type Role = 'warga' | 'admin_pemdes' | 'admin_pu' | 'super_admin';
+export const adminRoles = ['admin_pemdes', 'admin_pu', 'super_admin'] as const;
+export type AdminRole = (typeof adminRoles)[number];
+export type Role = 'warga' | AdminRole;
 
 export type ReportStatus = 'menunggu' | 'proses' | 'selesai' | 'ditolak';
 

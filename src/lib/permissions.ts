@@ -8,7 +8,14 @@
  * This client-side registry controls UI navigation visibility and user guidance ONLY.
  * It does NOT replace or constitute backend security.
  */
-import { type Role } from '@/types/domain';
+import { adminRoles, type AdminRole, type Role } from '@/types/domain';
+
+export const webAdminOnlyMessage =
+  'Akses Ditolak: Portal web ini khusus untuk staf administratif (Admin Pemdes, Admin PU, dan Superadmin). Warga / Pelapor silakan gunakan aplikasi mobile ROADIS.';
+
+export function isAdminRole(role: unknown): role is AdminRole {
+  return adminRoles.some((adminRole) => adminRole === role);
+}
 
 export type Capability =
   | 'view_dashboard'
@@ -183,7 +190,7 @@ export function getDefaultLandingRoute(role: Role | undefined | null): string {
  * Used during login redirect to prevent unauthorized redirects (e.g. admin_pu landing on /pemdes/*).
  */
 export function isPathAllowedForRole(path: string, role: Role | undefined | null): boolean {
-  if (!role) return false;
+  if (!isAdminRole(role)) return false;
   if (role === 'admin_pu') {
     if (path.startsWith('/pemdes') || path.startsWith('/superadmin')) return false;
     return true;

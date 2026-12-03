@@ -17,7 +17,7 @@ Use `CONFIRMED`, `TARGET`, `BACKEND GAP`, `UNKNOWN`, `DECISION NEEDED`.
 -   notification mark-read --- backend gap;
 -   final chat thread/message model --- backend gap;
 -   WebSocket/polling --- unknown;
--   refresh token/forgot password --- unknown;
+-   refresh token --- unknown;
 -   export API --- unknown.
 
 ## AI unknowns

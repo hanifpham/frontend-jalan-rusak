@@ -2,11 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { z } from 'zod';
 import { AlertCircle, LogIn } from 'lucide-react';
-import { apiClient } from '@/services/api/client';
-import { isApiError } from '@/services/api/errors';
+import { loginAdmin } from './adminLoginApi';
 import { useAuth } from './useAuth';
-import { type UserSummary, type Role } from '@/types/domain';
-import { getDefaultLandingRoute, isPathAllowedForRole } from '@/lib/permissions';
+import { OtpAuthForm } from './OtpAuthForm';
+import { getDefaultLandingRoute, isAdminRole, isPathAllowedForRole, webAdminOnlyMessage } from '@/lib/permissions';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 
@@ -20,35 +19,6 @@ const loginSchema = z.object({
     .min(1, 'Kata sandi wajib diisi'),
 });
 
-interface BackendLoginPayload {
-  token?: string;
-  user?: {
-    id?: number;
-    nama?: string;
-    email?: string;
-    role?: Role;
-    wilayah_id?: number;
-    foto_profil?: string;
-    profil_photo?: string;
-  };
-  // Flat response variant if returned without nested user object
-  id?: number;
-  nama?: string;
-  email?: string;
-  role?: Role;
-  wilayah_id?: number;
-  data?: {
-    token?: string;
-    user?: {
-      id?: number;
-      nama?: string;
-      email?: string;
-      role?: Role;
-      wilayah_id?: number;
-    };
-  };
-}
-
 export function LoginPage(): React.JSX.Element {
   const navigate = useNavigate();
   const location = useLocation();
@@ -60,6 +30,8 @@ export function LoginPage(): React.JSX.Element {
   const [serverError, setServerError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isRedirecting, setIsRedirecting] = useState(false);
+  const [showPasswordReset, setShowPasswordReset] = useState(false);
+  const [successMessage, setSuccessMessage] = useState('');
 
   // If redirected with serverError in location state
   useEffect(() => {
@@ -69,22 +41,19 @@ export function LoginPage(): React.JSX.Element {
     }
   }, [location.state]);
 
-  // If session is already authenticated, redirect directly to role landing page or reject if warga
   useEffect(() => {
-    if (isAuthenticated && role) {
-      if (role === 'warga') {
-        logout();
-        setServerError(
-          'Akses Ditolak: Portal web ini khusus untuk staf administratif (Admin Pemdes, Admin PU, dan Superadmin). Warga / Pelapor silakan gunakan aplikasi mobile ROADIS.'
-        );
-      } else {
-        navigate(getDefaultLandingRoute(role), { replace: true });
-      }
+    if (!isAuthenticated) return;
+    if (!isAdminRole(role)) {
+      logout();
+      setServerError(webAdminOnlyMessage);
+    } else {
+      navigate(getDefaultLandingRoute(role), { replace: true });
     }
   }, [isAuthenticated, role, navigate, logout]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSuccessMessage('');
     setServerError(null);
     setFormErrors({});
 
@@ -102,39 +71,7 @@ export function LoginPage(): React.JSX.Element {
 
     setIsLoading(true);
     try {
-      // Verified endpoint from docs/05-api-contract.md: POST /api/login
-      const response = await apiClient.post<BackendLoginPayload>('/login', {
-        email,
-        password,
-      });
-
-      // Defensive normalization of login response per docs/05-api-contract.md & docs/12-known-unknowns.md
-      const token = response.token || response.data?.token;
-      const rawUser = response.user || response.data?.user || response;
-
-      if (!token) {
-        throw new Error('Peladen tidak memberikan token otentikasi yang valid.');
-      }
-
-      const userRole = rawUser.role || 'warga';
-
-      // Enforce product architecture: Web portal is exclusively for administrative staff
-      if (userRole === 'warga') {
-        setServerError(
-          'Akses Ditolak: Portal web ini khusus untuk staf administratif (Admin Pemdes, Admin PU, dan Superadmin). Untuk Warga / Pelapor, silakan gunakan aplikasi mobile ROADIS untuk layanan pelaporan dan pemantauan perbaikan jalan.'
-        );
-        setIsLoading(false);
-        return;
-      }
-
-      const user: UserSummary = {
-        id: rawUser.id || 0,
-        nama: rawUser.nama || email.split('@')[0] || 'Admin',
-        email: rawUser.email || email,
-        role: userRole,
-        wilayahId: rawUser.wilayah_id,
-        profilePhoto: response.user?.foto_profil || response.user?.profil_photo,
-      };
+      const { token, user } = await loginAdmin(email, password);
 
       const defaultLanding = getDefaultLandingRoute(user.role);
       const rawFrom = (location.state as { from?: { pathname: string } })?.from?.pathname;
@@ -150,9 +87,7 @@ export function LoginPage(): React.JSX.Element {
       login(token, user);
       navigate(targetRoute, { replace: true });
     } catch (err: unknown) {
-      if (isApiError(err)) {
-        setServerError(err.message);
-      } else if (err instanceof Error) {
+      if (err instanceof Error) {
         setServerError(err.message);
       } else {
         setServerError('Gagal melakukan proses masuk. Silakan periksa koneksi Anda.');
@@ -203,8 +138,21 @@ export function LoginPage(): React.JSX.Element {
           </p>
         </div>
 
-        {/* Left: Login Form */}
         <div className="p-6 sm:p-10 md:p-11 flex flex-col justify-center">
+          {showPasswordReset ? (
+            <OtpAuthForm
+              initialEmail={email}
+              onBack={() => setShowPasswordReset(false)}
+              onSuccess={(message) => {
+                setPassword('');
+                setFormErrors({});
+                setServerError(null);
+                setSuccessMessage(message);
+                setShowPasswordReset(false);
+              }}
+            />
+          ) : (
+          <>
           <div className="mb-6">
             <h2 className="text-2xl font-extrabold tracking-tight text-navy-deepest">
               Masuk ke Akun
@@ -222,6 +170,11 @@ export function LoginPage(): React.JSX.Element {
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
               <span>{serverError}</span>
             </div>
+          )}
+          {successMessage && (
+            <p className="mb-5 rounded-control bg-canvas p-3.5 text-sm text-navy-deepest" role="status">
+              {successMessage}
+            </p>
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>
@@ -265,9 +218,17 @@ export function LoginPage(): React.JSX.Element {
             </div>
           </form>
 
+          <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-navy-primary">
+            <button type="button" disabled={isLoading} className="hover:underline" onClick={() => setShowPasswordReset(true)}>
+              Lupa kata sandi?
+            </button>
+          </div>
+
           <p className="mt-6 text-center md:text-left text-[11px] text-muted">
             Akses terbatas untuk personel berwenang Pemkab Indramayu & Dinas PU.
           </p>
+          </>
+          )}
         </div>
 
         {/* Right: Curved Brand Panel (Desktop) */}

@@ -20,6 +20,22 @@ Login response conceptually contains id, nama, email, role, wilayah_id,
 profile photo and token. Exact JSON must be verified. Public register
 forces new users to `warga`, so it must not be used to create admins.
 
+| Route publik terverifikasi | Field JSON | Status sukses | Klien |
+| --- | --- | --- | --- |
+| `GET /api/captcha` | Respons berisi `data.captcha_id` dan `data.question` | 200 | Mobile |
+| `POST /api/register/send-otp` | `email`, `captcha_id`, `captcha_answer` | 200 | Mobile |
+| `POST /api/register` | `name`, `email`, `password`, `otp`, `captcha_id`, `captcha_answer` | 201 | Mobile |
+| `POST /api/forgot-password` | `email` | 200 | Web dan Mobile |
+| `POST /api/reset-password` | `email`, `otp`, `new_password` | 200 | Web dan Mobile |
+
+Setiap permintaan OTP registrasi dan setiap pengajuan registrasi menggunakan
+CAPTCHA masing-masing. Respons pengiriman OTP bersifat generik. HTTP
+`400` pada verifikasi mencakup OTP salah, kedaluwarsa, atau sudah dipakai.
+HTTP `429` menandakan pembatasan permintaan atau percobaan. Registrasi
+publik di Mobile membuat akun Warga. Portal Web memakai login administratif
+dan pemulihan kata sandi. Form Tambah Pengguna Superadmin hanya menawarkan
+Admin Pemdes, Admin PU, dan Superadmin.
+
 ## Verified Superadmin user ID
 
 The user list, detail, create, and update responses expose a numeric

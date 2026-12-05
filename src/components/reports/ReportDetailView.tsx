@@ -158,7 +158,7 @@ export function ReportDetailView({
         ? "Anda tidak memiliki hak akses untuk melihat laporan ini. Pastikan laporan berada dalam wilayah kewenangan desa Anda dan bertipe jalan desa."
         : "Anda tidak memiliki hak akses untuk melihat laporan ini."
       : errorMessage === "Laporan tidak ditemukan"
-        ? `Laporan dengan ID #${id} tidak ditemukan pada basis data sistem.`
+        ? `Laporan dengan ID #RD-${id} tidak ditemukan pada basis data sistem.`
         : errorMessage;
 
     return (

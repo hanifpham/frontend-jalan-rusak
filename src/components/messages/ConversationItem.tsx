@@ -22,7 +22,7 @@ export function getInitials(name?: string): string {
 }
 
 export function formatReportId(id: number): string {
-  return `#RPT-DS-${String(id).padStart(4, "0")}`;
+  return `#RD-${id}`;
 }
 
 export function ConversationItem({

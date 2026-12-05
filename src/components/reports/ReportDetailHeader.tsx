@@ -90,7 +90,7 @@ export function ReportDetailHeader({
           </Link>
 
           <span className="inline-flex items-center rounded-full bg-navy-primary/8 dark:bg-blue-pale/12 px-2.5 py-0.5 font-mono text-xs font-bold text-navy-primary dark:text-blue-pale select-none">
-            #{reportId}
+            #RD-{reportId}
           </span>
 
           <span

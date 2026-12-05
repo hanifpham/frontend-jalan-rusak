@@ -155,7 +155,7 @@ function ReportSearchSection({
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <p className="text-xs sm:text-sm font-semibold truncate leading-snug">
-                    {report.title || `Laporan #${report.id}`}
+                    {report.title || `Laporan #RD-${report.id}`}
                   </p>
                   <StatusBadge status={report.status} className="shrink-0 text-[10px] px-1.5 py-0.5" />
                 </div>

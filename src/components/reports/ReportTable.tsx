@@ -422,7 +422,7 @@ export function ReportTable({
                         e.stopPropagation();
                       }}
                       className="inline-flex items-center gap-1 bg-navy-primary hover:bg-navy-deepest dark:bg-[#001234] dark:hover:bg-[#5483B3] text-white text-[12px] font-semibold px-3.5 py-1.5 rounded-full shadow-xs transition-colors cursor-pointer select-none border border-transparent dark:border-white/10"
-                      title={`Buka detail laporan #${report.id}`}
+                      title={`Buka detail laporan #RD-${report.id}`}
                     >
                       <span>Detail</span>
                       <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />

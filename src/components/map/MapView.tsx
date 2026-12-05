@@ -330,7 +330,7 @@ export function MapView({
         <div class="flex flex-col gap-2">
           <div class="flex items-center justify-between text-[11px]">
             <span class="font-mono font-bold text-navy-primary dark:text-[#5483B3] bg-blue-50 dark:bg-white/5 px-2 py-0.5 rounded-md">
-              Laporan #${report.id}
+              Laporan #RD-${report.id}
             </span>
             <span class="inline-flex items-center gap-1.5 font-bold shrink-0 text-[11px]" style="color: ${statusColor}">
               <span class="w-2 h-2 rounded-full" style="background-color: ${statusColor}"></span>

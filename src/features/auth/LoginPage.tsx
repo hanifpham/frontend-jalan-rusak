@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { z } from 'zod';
-import { AlertCircle, LogIn } from 'lucide-react';
+import { AlertCircle, Eye, EyeOff, LogIn } from 'lucide-react';
 import { loginAdmin } from './adminLoginApi';
 import { useAuth } from './useAuth';
 import { OtpAuthForm } from './OtpAuthForm';
@@ -30,6 +30,7 @@ export function LoginPage(): React.JSX.Element {
   const [serverError, setServerError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isRedirecting, setIsRedirecting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [showPasswordReset, setShowPasswordReset] = useState(false);
   const [successMessage, setSuccessMessage] = useState('');
 
@@ -194,7 +195,7 @@ export function LoginPage(): React.JSX.Element {
             <Input
               label="Kata Sandi"
               id="login-password"
-              type="password"
+              type={showPassword ? 'text' : 'password'}
               required
               autoComplete="current-password"
               placeholder="••••••••"
@@ -202,6 +203,21 @@ export function LoginPage(): React.JSX.Element {
               error={formErrors.password}
               onChange={(e) => setPassword(e.target.value)}
               disabled={isLoading}
+              rightIcon={
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  disabled={isLoading}
+                  aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                  className="text-muted hover:text-navy-deepest focus:outline-none disabled:opacity-50 cursor-pointer"
+                >
+                  {showPassword ? (
+                    <EyeOff className="w-4 h-4" aria-hidden="true" />
+                  ) : (
+                    <Eye className="w-4 h-4" aria-hidden="true" />
+                  )}
+                </button>
+              }
             />
 
             <div className="pt-2">

@@ -52,7 +52,13 @@ jobs:
           command_timeout: 10m
           script: |
             set -e
-            cd /home/polindra123/NAMA_FOLDER   # GANTI: "Folder" dari langkah 1
-            docker compose pull NAMA_SERVICE   # GANTI: "Service" dari langkah 1
-            docker compose up -d NAMA_SERVICE
+            cd /home/polindra123/RPL3D-kelompok-8/frontend
+            if docker compose version >/dev/null 2>&1; then
+              docker compose pull roadis_web
+              docker compose up -d roadis_web
+            else
+              docker-compose pull roadis_web
+              docker-compose up -d roadis_web
+            fi
             docker image prune -f
+            docker ps --filter "name=roadis"

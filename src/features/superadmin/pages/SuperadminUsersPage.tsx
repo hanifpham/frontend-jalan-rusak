@@ -4,6 +4,7 @@ import {
   Search,
   Plus,
   Eye,
+  EyeOff,
   Edit2,
   Trash2,
   MapPin,
@@ -116,6 +117,7 @@ export function SuperadminUsersPage(): React.JSX.Element {
     wilayah_id: '' as string,
   });
   const [formError, setFormError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
 
   const resetForm = () => {
     setFormData({
@@ -513,7 +515,7 @@ export function SuperadminUsersPage(): React.JSX.Element {
       {/* Modal: Tambah Pengguna */}
       {isAddModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-navy-deepest/50 dark:bg-black/70 backdrop-blur-xs animate-in fade-in duration-200"
+          className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto p-4 pt-28 pb-8 bg-navy-deepest/50 dark:bg-black/70 backdrop-blur-xs animate-in fade-in duration-200"
           role="dialog"
           aria-modal="true"
         >
@@ -571,15 +573,25 @@ export function SuperadminUsersPage(): React.JSX.Element {
                 <label className="block text-xs font-bold text-navy-deepest mb-1">
                   Kata Sandi <span className="text-severity-berat">*</span> (Min. 6 Karakter)
                 </label>
-                <input
-                  type="password"
-                  required
-                  minLength={6}
-                  value={formData.password}
-                  onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                  placeholder="••••••••"
-                  className="w-full px-3.5 py-2.5 rounded-2xl border border-blue-pale/50 dark:border-white/10 text-xs text-navy-deepest focus:outline-none focus:ring-2 focus:ring-blue-medium"
-                />
+                <div className="relative">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    minLength={6}
+                    value={formData.password}
+                    onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                    placeholder="••••••••"
+                    className="w-full pl-3.5 pr-11 py-2.5 rounded-2xl border border-blue-pale/50 dark:border-white/10 text-xs text-navy-deepest focus:outline-none focus:ring-2 focus:ring-blue-medium"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-muted hover:text-navy-deepest cursor-pointer"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
               </div>
 
               <div>
@@ -650,7 +662,7 @@ export function SuperadminUsersPage(): React.JSX.Element {
       {/* Modal: Edit Pengguna */}
       {editingUser && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-navy-deepest/50 dark:bg-black/70 backdrop-blur-xs animate-in fade-in duration-200"
+          className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto p-4 pt-28 pb-8 bg-navy-deepest/50 dark:bg-black/70 backdrop-blur-xs animate-in fade-in duration-200"
           role="dialog"
           aria-modal="true"
         >
@@ -706,14 +718,24 @@ export function SuperadminUsersPage(): React.JSX.Element {
                 <label className="block text-xs font-bold text-navy-deepest mb-1">
                   Ganti Kata Sandi (Kosongkan jika tidak ingin mengubah)
                 </label>
-                <input
-                  type="password"
-                  minLength={6}
-                  value={formData.password}
-                  onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                  placeholder="Minimal 6 karakter"
-                  className="w-full px-3.5 py-2.5 rounded-2xl border border-blue-pale/50 dark:border-white/10 text-xs text-navy-deepest focus:outline-none focus:ring-2 focus:ring-blue-medium"
-                />
+                <div className="relative">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    minLength={6}
+                    value={formData.password}
+                    onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                    placeholder="Minimal 6 karakter"
+                    className="w-full pl-3.5 pr-11 py-2.5 rounded-2xl border border-blue-pale/50 dark:border-white/10 text-xs text-navy-deepest focus:outline-none focus:ring-2 focus:ring-blue-medium"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-muted hover:text-navy-deepest cursor-pointer"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
               </div>
 
               <div>

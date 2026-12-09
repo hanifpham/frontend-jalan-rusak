@@ -1,4 +1,4 @@
-name: Build Frontend Image
+name: Build and Deploy Frontend
 
 on:
   push:
@@ -38,3 +38,21 @@ jobs:
           tags: ghcr.io/${{ github.repository_owner }}/roadis-frontend:latest
           build-args: |
             VITE_API_BASE_URL=http://103.174.237.197:8090/api
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          port: 8022
+          command_timeout: 10m
+          script: |
+            set -e
+            cd /home/polindra123/NAMA_FOLDER   # GANTI: "Folder" dari langkah 1
+            docker compose pull NAMA_SERVICE   # GANTI: "Service" dari langkah 1
+            docker compose up -d NAMA_SERVICE
+            docker image prune -f

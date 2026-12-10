@@ -515,7 +515,7 @@ export function SuperadminUsersPage(): React.JSX.Element {
       {/* Modal: Tambah Pengguna */}
       {isAddModalOpen && (
         <div
-          className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto p-4 pt-28 pb-8 bg-navy-deepest/50 dark:bg-black/70 backdrop-blur-xs animate-in fade-in duration-200"
+          className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto p-4 pt-36 pb-8 bg-navy-deepest/50 dark:bg-black/70 backdrop-blur-xs animate-in fade-in duration-200"
           role="dialog"
           aria-modal="true"
         >
@@ -662,7 +662,7 @@ export function SuperadminUsersPage(): React.JSX.Element {
       {/* Modal: Edit Pengguna */}
       {editingUser && (
         <div
-          className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto p-4 pt-28 pb-8 bg-navy-deepest/50 dark:bg-black/70 backdrop-blur-xs animate-in fade-in duration-200"
+          className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto p-4 pt-36 pb-8 bg-navy-deepest/50 dark:bg-black/70 backdrop-blur-xs animate-in fade-in duration-200"
           role="dialog"
           aria-modal="true"
         >

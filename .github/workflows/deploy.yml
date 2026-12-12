@@ -37,7 +37,7 @@ jobs:
           push: true
           tags: ghcr.io/${{ github.repository_owner }}/roadis-frontend:latest
           build-args: |
-            VITE_API_BASE_URL=http://103.174.237.197:8090/api
+            VITE_API_BASE_URL=https://api.roadis.my.id/api
 
   deploy:
     needs: build

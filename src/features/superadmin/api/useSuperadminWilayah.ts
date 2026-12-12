@@ -8,13 +8,20 @@ import {
   type UpdateWilayahPayload,
 } from '@/types/superadmin';
 
+function normalizeWilayah(w: SuperadminWilayah): SuperadminWilayah {
+  return {
+    ...w,
+    id: w.id ?? w.ID ?? 0,
+  };
+}
+
 export function useSuperadminWilayah() {
   const { user, role } = useAuth();
   return useQuery({
     queryKey: ['superadmin', 'wilayah', { userId: user?.id, role }],
     queryFn: async ({ signal }) => {
       const response = await apiClient.get<SuperadminWilayahResponse>('/superadmin/wilayah', { signal });
-      return response.data || [];
+      return (response.data || []).map(normalizeWilayah);
     },
     enabled: Boolean(user?.id) && role === 'super_admin',
   });
@@ -30,7 +37,7 @@ export function useCreateWilayah() {
         message: string;
         data: SuperadminWilayah;
       }>('/superadmin/wilayah', payload);
-      return response.data;
+      return normalizeWilayah(response.data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['superadmin', 'wilayah'] });
@@ -48,7 +55,7 @@ export function useUpdateWilayah() {
         message: string;
         data: SuperadminWilayah;
       }>(`/superadmin/wilayah/${id}`, payload);
-      return response.data;
+      return normalizeWilayah(response.data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['superadmin', 'wilayah'] });

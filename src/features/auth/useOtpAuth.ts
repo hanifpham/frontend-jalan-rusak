@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import {
   newPasswordSchema,
   otpApi,
@@ -16,12 +16,22 @@ export function useOtpAuth(initialEmail: string, onSuccess: (message: string) =>
   const [pending, setPending] = useState<'send' | 'submit' | null>(null);
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
+  const [cooldownSeconds, setCooldownSeconds] = useState(0);
+
+  useEffect(() => {
+    if (cooldownSeconds <= 0) return;
+    const timer = window.setInterval(() => {
+      setCooldownSeconds((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [cooldownSeconds]);
 
   const hasOtpRequest = requestedEmail !== '' && requestedEmail === email.trim().toLowerCase();
 
   function changeEmail(value: string) {
     setEmail(value);
     if (value.trim().toLowerCase() !== requestedEmail) {
+      setCooldownSeconds(0);
       setRequestedEmail('');
       setOtp('');
       setInfo('');
@@ -30,7 +40,7 @@ export function useOtpAuth(initialEmail: string, onSuccess: (message: string) =>
   }
 
   async function sendOtp() {
-    if (pending) return;
+    if (pending || cooldownSeconds > 0) return;
     setError('');
     setInfo('');
     const address = otpEmailSchema.safeParse(email);
@@ -42,6 +52,7 @@ export function useOtpAuth(initialEmail: string, onSuccess: (message: string) =>
     try {
       await otpApi.forgotPassword(address.data);
       setRequestedEmail(address.data.toLowerCase());
+      setCooldownSeconds(600);
       setOtp('');
       setInfo(otpRequestMessage);
     } catch (err) {
@@ -79,7 +90,7 @@ export function useOtpAuth(initialEmail: string, onSuccess: (message: string) =>
   }
 
   return {
-    email, changeEmail, password, setPassword, otp, setOtp, pending, error, info, hasOtpRequest, sendOtp, submit,
+    email, changeEmail, password, setPassword, otp, setOtp, pending, error, info, hasOtpRequest, cooldownSeconds, sendOtp, submit,
     canSubmit: hasOtpRequest && otpCodeSchema.safeParse(otp).success && !pending,
   };
 }

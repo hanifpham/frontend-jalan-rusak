@@ -41,40 +41,6 @@ import { SuperadminProfilePage } from '@/features/superadmin/pages/SuperadminPro
 import { SuperadminSettingsPage } from '@/features/superadmin/pages/SuperadminSettingsPage';
 
 /**
- * Dispatches the root route ('/') according to user role.
- * - admin_pemdes: navigates to Admin Pemdes Beranda (/pemdes/beranda).
- * - admin_pu: navigates to Admin PU Beranda (/pu/beranda).
- * - super_admin: navigates to Superadmin Beranda (/superadmin/beranda).
- * - other roles: displays FoundationHome until their specific phases begin.
- */
-function HomeRouteDispatcher(): React.JSX.Element {
-  const { role } = useAuth();
-
-  if (role === 'admin_pemdes') {
-    return <Navigate to="/pemdes/beranda" replace />;
-  }
-
-  if (role === 'admin_pu') {
-    return <Navigate to="/pu/beranda" replace />;
-  }
-
-  if (role === 'super_admin') {
-    return <Navigate to="/superadmin/beranda" replace />;
-  }
-
-  return (
-    <Navigate
-      to="/login"
-      state={{
-        serverError:
-          'Akses Ditolak: Portal web ini khusus untuk staf administratif (Admin Pemdes, Admin PU, dan Superadmin). Warga / Pelapor silakan gunakan aplikasi mobile ROADIS.',
-      }}
-      replace
-    />
-  );
-}
-
-/**
  * Role-aware redirector for top-level alias routes
  */
 function RoleRouteRedirect({

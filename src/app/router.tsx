@@ -1,6 +1,7 @@
 import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { LoginPage } from '@/features/auth/LoginPage';
+import { PortalPage } from '@/features/portal/PortalPage';
 import { ProtectedRoute } from '@/features/auth/ProtectedRoute';
 import { RoleGuard } from '@/features/auth/RoleGuard';
 import { AppShell } from '@/components/layout/AppShell';
@@ -109,15 +110,13 @@ export function AppRouter(): React.JSX.Element {
     <BrowserRouter>
       <SplashScreenOverlay />
       <Routes>
-        {/* Public Login Route */}
+        {/* Public Portal & Login Routes */}
+        <Route path="/" element={<PortalPage />} />
         <Route path="/login" element={<LoginPage />} />
 
         {/* Protected Application Area */}
         <Route element={<ProtectedRoute />}>
           <Route element={<AppShell />}>
-            {/* Root Beranda */}
-            <Route path="/" element={<HomeRouteDispatcher />} />
-
             {/* Explicit Admin Pemdes routes protected with RoleGuard */}
             <Route element={<RoleGuard allowedRoles={['admin_pemdes']} />}>
               <Route path="/pemdes/beranda" element={<AdminPemdesDashboardPage />} />

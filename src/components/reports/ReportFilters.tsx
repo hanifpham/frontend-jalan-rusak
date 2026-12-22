@@ -208,8 +208,8 @@ export function ReportFilters({
       ref={containerRef}
       className="relative z-20 flex w-full select-none flex-col gap-3.5"
     >
-      {/* Row 1: Search & Filter Pills */}
-      <div className={cn("relative flex flex-wrap items-center gap-3", openDropdown && openDropdown !== "sort" && "z-10")}>
+      {/* Keep row class names stable so toggling a dropdown preserves AOS classes. */}
+      <div className="relative flex flex-wrap items-center gap-3 has-aria-expanded:z-10">
         {/* Search Input */}
         <div className="flex-1 min-w-64 sm:min-w-72 relative flex items-center bg-white dark:bg-[#0D1A2D] border border-blue-pale/50 dark:border-white/10 rounded-full px-4 py-2 shadow-xs transition-all focus-within:border-navy-primary focus-within:ring-1 focus-within:ring-navy-primary">
           <Search
@@ -618,7 +618,7 @@ export function ReportFilters({
       </div>
 
       {/* Row 2: Sort, Reset & Export */}
-      <div className={cn("relative flex flex-wrap items-center justify-between gap-3", openDropdown === "sort" && "z-10")}>
+      <div className="relative flex flex-wrap items-center justify-between gap-3 has-aria-expanded:z-10">
         <div className="flex items-center gap-3 flex-wrap">
           {/* Sorting Dropdown */}
           <div className="relative">
